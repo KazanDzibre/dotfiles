@@ -26,7 +26,9 @@ Singleton {
       root.pending = root.pending.concat([[legacy, luaForm]]);
       return;
     }
-    Hyprland.dispatch(root.lua ? luaForm : legacy);
+    const cmd = root.lua ? luaForm : legacy;
+    if (cmd)
+      Hyprland.dispatch(cmd);
   }
 
   Process {

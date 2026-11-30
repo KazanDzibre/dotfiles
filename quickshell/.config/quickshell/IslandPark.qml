@@ -68,18 +68,38 @@ Singleton {
   // ------------------------------------------------------------ YouTube
   readonly property var browserClass: /firefox|chrom|brave|zen|librewolf|vivaldi|floorp/i
 
-  // A browser window showing YouTube, while a browser is playing something.
-  readonly property var youtubeWindow: {
+  // A browser is playing something. Only Mpris is read here, which is safe in a
+  // binding; the window list is not (see below).
+  readonly property bool browserPlaying: {
     const players = Mpris.players ? Array.from(Mpris.players.values) : [];
-    const playing = players.some(p => p.isPlaying && browserClass.test([p.desktopEntry, p.identity, p.dbusName].join(" ")));
-    if (!playing)
-      return null;
+    return players.some(p => p.isPlaying && browserClass.test([p.desktopEntry, p.identity, p.dbusName].join(" ")));
+  }
+
+  // The browser window showing YouTube. Looked up on a timer, not in a binding:
+  // a binding over Hyprland.toplevels' lastIpcObject re-runs in the middle of
+  // Quickshell updating those very toplevels, and when a video was already
+  // playing at startup that crashed the whole shell (a segfault in
+  // HyprlandToplevel::updateFromObject).
+  property var youtubeWindow: null
+
+  function scan() {
+    if (!browserPlaying) {
+      youtubeWindow = null;
+      return;
+    }
     const wins = Hyprland.toplevels.values.filter(t => {
       const o = t.lastIpcObject;
       const cls = (o && o.class) || (t.wayland ? t.wayland.appId : "");
       return browserClass.test(cls) && /YouTube/.test(t.title) && t.title !== "Picture-in-Picture";
     });
-    return wins.find(t => t.activated) ?? wins[0] ?? null;
+    youtubeWindow = wins.find(t => t.activated) ?? wins[0] ?? null;
+  }
+
+  Timer {
+    running: true
+    repeat: true
+    interval: 1000
+    onTriggered: root.scan()
   }
 
   // Say once per video that it can go on the TV.
@@ -126,8 +146,46 @@ Singleton {
     return "window = \"address:0x" + bare(root.address) + "\"";
   }
 
+  // Every call site spells its dispatch in Lua (0.57, the Arch laptop); the
+  // bare-word spelling Hyprland 0.53 needs is worked out from it here, so the two
+  // can't drift apart. A pin is a toggle there, which is fine because each call
+  // site knows the state it is leaving. fullscreenstate has no window argument
+  // in 0.53, so the window is focused first.
+  function legacy(lua) {
+    const m = /^hl\.dsp\.(\S+?)\(\{ (.*) \}\)$/.exec(lua);
+    if (!m)
+      return [];
+    const f = {};
+    const re = /(\w+) = ("[^"]*"|[-\w.]+)/g;
+    let kv;
+    while ((kv = re.exec(m[2])) !== null)
+      f[kv[1]] = kv[2].replace(/^"|"$/g, "");
+    const a = f.window ?? "";
+    switch (m[1]) {
+    case "window.float":
+      return [(f.action === "enable" ? "setfloating " : "settiled ") + a];
+    case "window.tag":
+      return ["tagwindow " + f.tag + " " + a];
+    case "window.resize":
+      return ["resizewindowpixel exact " + f.x + " " + f.y + "," + a];
+    case "window.move":
+      return ["movewindowpixel exact " + f.x + " " + f.y + "," + a];
+    case "window.pin":
+      return ["pin " + a];
+    case "window.fullscreen_state":
+      return ["focuswindow " + a, "fullscreenstate " + f.internal + " " + f.client];
+    case "send_shortcut":
+      return ["sendshortcut " + f.mods + "," + f.key + "," + a];
+    case "focus":
+      return ["focuswindow " + a];
+    }
+    return [];
+  }
+
   function dispatch(lua) {
-    Hyprland.dispatch(lua);
+    const cmds = legacy(lua);
+    for (let i = 0; i < Math.max(1, cmds.length); i++)
+      HyprCompat.dispatch(cmds[i] ?? "", i === 0 ? lua : null);
   }
 
   // The island's top-left on the focused screen, where the window flies to.
@@ -188,10 +246,14 @@ Singleton {
     busy = true;
     expanded = false;
     address = o.address;
+    const act = Hyprland.activeToplevel;
+    focusBack = act && root.bare(act.address) !== root.bare(o.address) ? String(act.address) : "";
     windowClass = o.class ?? "";
     youtube = browserClass.test(windowClass) && /YouTube/.test(o.title ?? "");
     saved = {
-      floating: o.floating,
+      // A window already floating above the screen's top (a park that went wrong)
+      // has nowhere real to return to, so it goes back to tiling.
+      floating: o.floating && o.at && o.at[1] >= 0,
       at: o.at,
       size: o.size,
       workspace: o.workspace ? o.workspace.id : -1
@@ -204,9 +266,17 @@ Singleton {
     root.dispatch("hl.dsp.window.tag({ tag = \"+islandtv\", " + win() + " })");
     root.dispatch("hl.dsp.window.resize({ x = " + root.pourW + ", y = " + root.pourH + ", " + win() + " })");
     root.dispatch("hl.dsp.window.move({ x = " + c.x + ", y = " + c.y + ", " + win() + " })");
-    root.dispatch("hl.dsp.window.pin({ action = \"enable\", " + win() + " })");
+    // Hyprland 0.53 refuses a fullscreen request from a pinned window (there is
+    // no binds:allow_pin_fullscreen yet), which would undo YouTube's own
+    // fullscreen a moment after it started. So there the pin waits until the
+    // picture has settled (latePin).
+    root.pinned = !root.pinLate;
+    if (!root.pinLate)
+      root.dispatch("hl.dsp.window.pin({ action = \"enable\", " + win() + " })");
     parkHide.restart();
   }
+
+  readonly property bool pinLate: youtube && !HyprCompat.lua
 
   // The size and spot the window shrinks to as it goes into the pill.
   readonly property int pourW: 112
@@ -237,7 +307,12 @@ Singleton {
         // can't really go fullscreen (binds:allow_pin_fullscreen), so it can't
         // take the whole screen either.
         root.dispatch("hl.dsp.window.fullscreen_state({ internal = 0, client = 2, " + w + " })");
+        root.fillTries = 0;
+        root.fillRounds = 0;
+        fillKey.interval = root.pinLate ? 1000 : 300;
         fillKey.restart();
+        if (root.pinLate)
+          return;
       }
       parkReady.interval = root.youtube ? 950 : 350;
       parkReady.restart();
@@ -247,7 +322,77 @@ Singleton {
   Timer {
     id: fillKey
     interval: 300
-    onTriggered: root.dispatch("hl.dsp.send_shortcut({ mods = \"\", key = \"f\", " + root.win() + " })")
+    onTriggered: {
+      root.dispatch("hl.dsp.send_shortcut({ mods = \"\", key = \"f\", " + root.win() + " })");
+      if (!root.pinLate)
+        return;
+      root.fillTries += 1;
+      if (root.fillTries === 1) {
+        fillKey.interval = 800;
+        fillKey.restart();
+      } else {
+        fsCheck.restart();
+      }
+    }
+  }
+
+  // Hyprland 0.53 only, worked out by trial on Chromium, and NOT reliable: the
+  // same steps sometimes fill the picture and sometimes drop the browser out of
+  // fullscreen about a second later, for a reason not found.
+  // - two `f`s, 0.8s apart, worked more often than one. They are sent without
+  //   looking, because nothing on the compositor's side tells YouTube's
+  //   fullscreen apart from the browser's.
+  // - a pinned window's fullscreen request is refused, which throws YouTube's
+  //   fullscreen away, so the pin only comes once that has settled.
+  // - if the browser dropped out of fullscreen altogether (client state 0), the
+  //   whole thing is done once more.
+  // Focus, which the fullscreen step took, goes back where it was at the end.
+  property int fillTries: 0
+  property int fillRounds: 0
+  property bool pinned: false
+  property string focusBack: ""
+
+  Timer {
+    id: fsCheck
+    interval: 1500
+    onTriggered: fsQuery.running = true
+  }
+
+  Process {
+    id: fsQuery
+    command: ["hyprctl", "clients", "-j"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (root.address === "" || !root.shown)
+          return;
+        let c = null;
+        try {
+          c = JSON.parse(text).find(w => root.bare(w.address) === root.bare(root.address));
+        } catch (e) {}
+        if (c && c.fullscreenClient === 0 && root.fillRounds < 1) {
+          root.fillRounds += 1;
+          root.fillTries = 0;
+          root.dispatch("hl.dsp.window.fullscreen_state({ internal = 0, client = 2, " + root.win() + " })");
+          fillKey.interval = 1000;
+          fillKey.restart();
+          return;
+        }
+        latePin.restart();
+      }
+    }
+  }
+
+  Timer {
+    id: latePin
+    interval: 300
+    onTriggered: {
+      root.pinned = true;
+      root.dispatch("hl.dsp.window.pin({ action = \"enable\", " + root.win() + " })");
+      if (root.focusBack !== "")
+        root.dispatch("hl.dsp.focus({ window = \"address:0x" + root.bare(root.focusBack) + "\" })");
+      root.ready = true;
+      root.busy = false;
+    }
   }
 
   Timer {
@@ -268,6 +413,8 @@ Singleton {
     ready = false;
     shown = false;
     fillKey.stop();
+    fsCheck.stop();
+    latePin.stop();
     if (youtube) {
       // YouTube leaves its fullscreen, then the browser its own, while hidden.
       // The browser restores its own size as it leaves fullscreen, so wait for
@@ -307,7 +454,9 @@ Singleton {
       const w = root.win();
       const sv = root.saved;
       root.dispatch("hl.dsp.window.tag({ tag = \"-islandtv\", " + w + " })");
-      root.dispatch("hl.dsp.window.pin({ action = \"disable\", " + w + " })");
+      if (root.pinned)
+        root.dispatch("hl.dsp.window.pin({ action = \"disable\", " + w + " })");
+      root.pinned = false;
       if (sv && sv.floating) {
         root.dispatch("hl.dsp.window.resize({ x = " + sv.size[0] + ", y = " + sv.size[1] + ", " + w + " })");
         root.dispatch("hl.dsp.window.move({ x = " + sv.at[0] + ", y = " + sv.at[1] + ", " + w + " })");
@@ -366,6 +515,8 @@ Singleton {
     parkHide.stop();
     parkReady.stop();
     fillKey.stop();
+    fsCheck.stop();
+    latePin.stop();
     unfill.stop();
     unparkPlace.stop();
     unparkOut.stop();
