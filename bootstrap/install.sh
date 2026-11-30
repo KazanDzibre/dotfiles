@@ -11,6 +11,7 @@
 #   bootstrap/install.sh brave      Brave, and make it the default browser
 #   bootstrap/install.sh python     pywal16 + waypaper via pipx
 #   bootstrap/install.sh fonts      the two Nerd Fonts the configs name
+#   bootstrap/install.sh iconfont   Material Symbols Rounded, the shell's icon font
 #   bootstrap/install.sh quickshell build and install quickshell from source
 #   bootstrap/install.sh stow       symlink the config packages into $HOME
 #   bootstrap/install.sh theme      apply the Ptyxis terminal settings
@@ -286,6 +287,13 @@ phase_fonts() {
     note "font cache rebuilt"
 }
 
+# The bar, island and cards draw their icons from Material Symbols Rounded; the
+# script downloads a pinned, checksummed copy into ~/.local/share/fonts.
+phase_iconfont() {
+    say "Installing the icon font"
+    "$REPO/bootstrap/install-icon-font.sh" || fail "icon font"
+}
+
 # --------------------------------------------------------------- quickshell
 #
 # Not packaged for Ubuntu, so it is built. Every dependency IS packaged, and
@@ -427,6 +435,7 @@ phase_check() {
 
     printf '\n    Qt:            %s\n' "$(qmake6 -query QT_VERSION 2>/dev/null || echo 'unknown')"
     printf '    Nerd Fonts:    %s\n' "$(fc-list 2>/dev/null | grep -ci 'nerd font') matching faces"
+    printf '    Icon font:     %s\n' "$(fc-list 2>/dev/null | grep -ci 'material symbols') matching faces"
     printf '    pywal cache:   %s\n' "$([ -f "$HOME/.cache/wal/colors.json" ] && echo present || echo 'absent (run wal -i <image> once)')"
     printf '    web browser:   %s\n' "$(xdg-settings get default-web-browser 2>/dev/null || echo 'unknown (xdg-utils missing)')"
 
@@ -474,6 +483,7 @@ main() {
         brave)      phase_brave ;;
         python)     phase_python ;;
         fonts)      phase_fonts ;;
+        iconfont)   phase_iconfont ;;
         quickshell) phase_quickshell ;;
         stow)       phase_stow ;;
         theme)      phase_theme ;;
@@ -485,6 +495,7 @@ main() {
             phase_brave
             phase_python
             phase_fonts
+            phase_iconfont
             phase_quickshell
             phase_stow
             phase_theme
