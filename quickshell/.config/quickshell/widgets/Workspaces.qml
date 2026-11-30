@@ -165,7 +165,10 @@ Item {
         // a glance at the other monitors still tells you where you are.
         readonly property bool active: modelData.active
         readonly property bool focused: modelData.focused
-        readonly property bool urgent: modelData.urgent
+        // Hyprland keeps a workspace urgent until it is visited, even after the
+        // window that asked for attention has closed; an empty one has nothing
+        // to look at, so it doesn't pulse.
+        readonly property bool urgent: modelData.urgent && Hyprland.toplevels.values.some(t => t.workspace && t.workspace.id === modelData.id)
 
         // The app with the most windows here; the first one found wins a tie.
         readonly property string mainApp: {
