@@ -1,0 +1,14 @@
+# atuin: shell history search (Ctrl+R). History stays on this laptop.
+auto_sync = false
+update_check = false
+
+# Inline under the prompt, like fzf, rather than taking the whole terminal.
+style = "compact"
+inline_height = 20
+show_help = false
+
+# Enter puts the command on the line to check or edit; it doesn't run it.
+enter_accept = false
+
+# Skip commands that contain recognisable API keys and tokens.
+secrets_filter = true

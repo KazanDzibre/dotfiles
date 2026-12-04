@@ -9,7 +9,7 @@ up at `~/.config/hypr/hyprland.conf`.
 ```sh
 git clone <this repo> ~/Nuketown/dotfiles
 cd ~/Nuketown/dotfiles
-stow -t ~ hypr quickshell screensaver nvim zed wireplumber alacritty fontconfig mpv
+stow -t ~ hypr quickshell screensaver nvim zed wireplumber alacritty fontconfig mpv terminal
 ```
 
 The island's Claude bubble needs hooks in `~/.claude/settings.json`, which is
@@ -38,6 +38,7 @@ because adopting replaces the repo's version with the one on disk).
 | `screensaver` | fullscreen terminal screensaver, started from the bar's power menu  |
 | `nvim`        | Neovim                                                              |
 | `mpv`         | mpv: settings, keys and the uosc player UI's options (`bootstrap/install-mpv-ui.sh` installs uosc itself) |
+| `terminal`    | terminal tools for fish on both laptops: zoxide, fzf, atuin, yazi, direnv, plus delta for git diffs. Run `atuin import fish` once to bring in your old history |
 | `zed`         | Zed, with the Neovim keys; `Space H` opens its cheatsheet. Stow it before Zed's first launch, or `~/.config/zed` exists and conflicts |
 | `rofi`, `wal`, `waypaper` | launcher, pywal templates, wallpaper picker             |
 

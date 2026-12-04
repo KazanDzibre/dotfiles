@@ -34,7 +34,7 @@ FONT_DIR="$HOME/.local/share/fonts"
 
 # Packages that are stow packages in this repo. `reference` and `bootstrap` are
 # not -- the first is frozen prior art, the second is this script.
-STOW_PACKAGES=(hypr quickshell nvim zed rofi wal waypaper ptyxis env screensaver fish starship fontconfig alacritty mpv)
+STOW_PACKAGES=(hypr quickshell nvim zed rofi wal waypaper ptyxis env screensaver fish starship fontconfig alacritty mpv terminal)
 
 say()  { printf '\n\033[1;36m==>\033[0m %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -81,6 +81,10 @@ hyprland hyprpaper hypridle hyprlock xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk xwayland
 
 rofi neovim ptyxis alacritty fish starship mpv
+
+# The terminal tools fish sets up (terminal/). yazi isn't in Ubuntu's archive,
+# and one missing package fails the whole install, so it's left out; fish skips it.
+fzf fd-find bat zoxide atuin git-delta direnv
 
 # nodejs/npm: mason installs most of the language servers in
 # nvim/.config/nvim/lua/plugins/lsp.lua through npm.
@@ -464,6 +468,7 @@ phase_check() {
             env)    target="$HOME/.config/environment.d" ;;
             hypr)   target="$HOME/.config/hypr" ;;
             mpv)    target="$HOME/.config/mpv/mpv.conf" ;;
+            terminal) target="$HOME/.config/fish/conf.d/tools.fish" ;;
             *)      target="$HOME/.config/$c" ;;
         esac
         if [ -L "$target" ]; then

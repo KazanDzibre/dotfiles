@@ -14,3 +14,6 @@ hypr/.config/hypr/secrets*.conf
 # waypaper rewrites its wallpaper line on every pick; config.ini.default is the
 # tracked starting point (copy it to config.ini on a new machine).
 waypaper/.config/waypaper/config.ini
+
+# ~/.config/git links into terminal/, so a saved login would land in the repo.
+terminal/.config/git/credentials

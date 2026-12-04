@@ -1,0 +1,23 @@
+# Shared git settings. git reads this before ~/.gitconfig, which keeps your
+# name and email and wins wherever the two differ.
+#
+# delta shows the diffs. git would fail on a missing pager, so without delta
+# it's plain less. Keep the quotes: a bare ; starts a comment here.
+[core]
+	pager = "if command -v delta >/dev/null; then delta; else less -FRX; fi"
+[interactive]
+	diffFilter = "if command -v delta >/dev/null; then delta --color-only; else cat; fi"
+[delta]
+	# "ansi" uses the terminal's 16 colours, so diffs follow the wallpaper.
+	syntax-theme = ansi
+	line-numbers = true
+	navigate = true
+	hyperlinks = false
+	file-style = bold blue
+	file-decoration-style = blue ul
+	hunk-header-style = file line-number syntax
+	hunk-header-decoration-style = none
+	minus-style = red
+	minus-emph-style = red reverse
+	plus-style = green
+	plus-emph-style = green reverse
