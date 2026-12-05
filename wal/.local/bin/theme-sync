@@ -90,6 +90,22 @@ DARK = mix(BG, "#000000", 0.25)
 GOOD, WARN, CRIT = "#8ad79a", "#f0c674", "#f0808f"
 
 
+# ------------------------------------------------------------------- skins
+# The shell's skin (~/.cache/skin, written by Quickshell's Skin.qml, which runs
+# `theme-sync skin` on every switch). Glass follows the wallpaper as above.
+# Neon doesn't: the terminals, the prompt, the window borders and btop take
+# its fixed cyberpunk palette, the same one the bar uses (Theme.qml). Cyan is
+# information, magenta is live/now, the hazard yellow is "act on this".
+try:
+    SKIN = (HOME / ".cache/skin").read_text().strip()
+except OSError:
+    SKIN = "glass"
+NEON = SKIN == "neon"
+N_INK, N_FG, N_DIM, N_RAISED, N_BORDER = "#05060d", "#d9f6ff", "#8fb3c2", "#10141f", "#1b2a38"
+N_CYAN, N_HOT, N_HAZARD, N_GOOD, N_CRIT = "#3ef2ff", "#ff2bd6", "#f7e94a", "#7dffb2", "#ff3d5a"
+N_BLUE, N_VIOLET = "#3e8bff", "#9b6bff"
+
+
 # ------------------------------------------------------------- terminal
 # One palette for every terminal (Alacritty here, Ptyxis or GNOME Terminal on
 # the Ubuntu laptop). pywal's own 16 colours are just the wallpaper's ramp in
@@ -128,10 +144,24 @@ def terminal_palette():
     }
 
 
-TERM = terminal_palette()
-# Shared by every terminal, so they look the same on both laptops.
-TERM_FONT, TERM_SIZE = "FantasqueSansM Nerd Font Mono", 12
-TERM_OPACITY = 0.65
+def neon_terminal_palette():
+    # Every colour at full neon, still keeping its ANSI meaning.
+    normal = [N_CRIT, "#4dffa6", N_HAZARD, N_BLUE, N_HOT, N_CYAN]
+    bright = ["#ff6b81", "#8affc4", "#fff27a", "#6fa8ff", "#ff66e3", "#8af7ff"]
+    ansi = [N_RAISED] + normal + ["#b8cfdb"] + ["#4b6370"] + bright + ["#f2fbff"]
+    return {
+        "bg": N_INK, "fg": N_FG, "cursor": N_HOT, "cursor_text": N_INK,
+        "selection": mix(N_HOT, N_INK, 0.6), "ansi": ansi,
+    }
+
+
+TERM = neon_terminal_palette() if NEON else terminal_palette()
+# Shared by every terminal, so they look the same on both laptops. Neon trades
+# the round Fantasque for the squarer JetBrains Mono and thickens the glass,
+# so the glow colours sit on near-black.
+TERM_FONT = "JetBrainsMono Nerd Font Mono" if NEON else "FantasqueSansM Nerd Font Mono"
+TERM_SIZE = 12
+TERM_OPACITY = 0.84 if NEON else 0.65
 
 
 # ------------------------------------------------------------------ helpers
@@ -162,6 +192,22 @@ def run(*cmd):
 
 # ------------------------------------------------------------------ targets
 def hyprland():
+    if NEON:
+        # A cyan-to-magenta border, and nearly square corners to match the
+        # bar's cut ones (hyprland.lua reads `rounding` when it is here).
+        write(CACHE / "hypr-colors.lua", f"""return {{
+    active_a = "rgba({bare(N_CYAN)}ee)",
+    active_b = "rgba({bare(N_HOT)}ee)",
+    inactive = "rgba({bare(N_BORDER)}cc)",
+    group_active = "rgba({bare(N_CYAN)}ff)",
+    group_inactive = "rgba({bare(N_RAISED)}ff)",
+    text = "rgba({bare(N_FG)}ff)",
+    text_on_active = "rgba({bare(N_INK)}ff)",
+    rounding = 3,
+}}
+""")
+        run("hyprctl", "reload")
+        return
     write(CACHE / "hypr-colors.lua", f"""return {{
     active_a = "rgba({bare(ACCENT)}ee)",
     active_b = "rgba({bare(mix(ACCENT, FG, 0.45))}ee)",
@@ -187,15 +233,23 @@ $base = rgb({bare(BG)})
 
 
 def btop():
+    if NEON:
+        bg, fg, acc, on, dim, raised, border = N_INK, N_FG, N_CYAN, N_INK, N_DIM, N_RAISED, N_BORDER
+        good, warn, crit = N_GOOD, N_HAZARD, N_CRIT
+        ramp = (N_CYAN, N_VIOLET, N_HOT)          # graphs run cyan into magenta
+    else:
+        bg, fg, acc, on, dim, raised, border = BG, FG, ACCENT, ON_ACCENT, DIM, RAISED, BORDER
+        good, warn, crit = GOOD, WARN, CRIT
+        ramp = (mix(ACCENT, BG, 0.5), ACCENT, mix(ACCENT, FG, 0.5))
     t = {
-        "main_bg": BG, "main_fg": FG, "title": FG, "hi_fg": ACCENT,
-        "selected_bg": ACCENT, "selected_fg": ON_ACCENT, "inactive_fg": DIM,
-        "graph_text": DIM, "meter_bg": RAISED, "proc_misc": ACCENT,
-        "cpu_box": BORDER, "mem_box": BORDER, "net_box": BORDER, "proc_box": BORDER,
-        "div_line": BORDER, "temp_start": GOOD, "temp_mid": WARN, "temp_end": CRIT,
+        "main_bg": bg, "main_fg": fg, "title": fg, "hi_fg": acc,
+        "selected_bg": acc, "selected_fg": on, "inactive_fg": dim,
+        "graph_text": dim, "meter_bg": raised, "proc_misc": acc,
+        "cpu_box": border, "mem_box": border, "net_box": border, "proc_box": border,
+        "div_line": border, "temp_start": good, "temp_mid": warn, "temp_end": crit,
     }
     for name in ("cpu", "free", "cached", "available", "used", "download", "upload", "process"):
-        t[f"{name}_start"], t[f"{name}_mid"], t[f"{name}_end"] = mix(ACCENT, BG, 0.5), ACCENT, mix(ACCENT, FG, 0.5)
+        t[f"{name}_start"], t[f"{name}_mid"], t[f"{name}_end"] = ramp
     write(CONFIG / "btop/themes/wal.theme", "".join(f'theme[{k}]="{v}"\n' for k, v in t.items()))
     conf = CONFIG / "btop/btop.conf"
     text = conf.read_text() if conf.exists() else ""
@@ -219,6 +273,17 @@ def starship():
         "base": BG, "mantle": DARK, "crust": mix(BG, "#000000", 0.4), "peach": ACCENT,
     }
     accents = iter(RAMP * 4)
+    if NEON:
+        # Segments: user on dark, directory magenta, git cyan, languages
+        # violet, docker blue, time hazard yellow.
+        neutrals = {
+            "text": N_FG, "subtext1": N_FG, "subtext0": N_DIM, "overlay2": N_DIM, "overlay1": N_DIM,
+            "overlay0": "#4b6370", "surface2": N_BORDER, "surface1": N_BORDER, "surface0": N_RAISED,
+            "base": N_INK, "mantle": N_INK, "crust": "#000000", "peach": N_HOT, "green": N_CYAN,
+            "teal": N_VIOLET, "blue": N_BLUE, "purple": N_HAZARD, "red": N_CRIT, "yellow": N_HAZARD,
+        }
+        accents = iter([N_CYAN, N_HOT, N_HAZARD, N_VIOLET, N_BLUE, N_GOOD] * 4)
+        keys = keys + [k for k in ("purple",) if k not in keys]
     lines = [f'{k} = "{neutrals[k] if k in neutrals else next(accents)}"' for k in keys]
     block = "[palettes.wal]\n" + "\n".join(lines) + "\n\n"
     new = re.sub(r"^\[palettes\.wal\]\n.*?(?=^\[|\Z)", "", text, flags=re.M | re.S)
@@ -432,7 +497,10 @@ def alacritty():
     names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
     def block(title, colors):
         return f"[colors.{title}]\n" + "".join(f'{n} = "{c}"\n' for n, c in zip(names, colors)) + "\n"
+    style = {"normal": "Regular", "bold": "Bold", "italic": "Italic", "bold_italic": "Bold Italic"}
+    font = "[font]\n" + "".join(f'{k} = {{ family = "{TERM_FONT}", style = "{v}" }}\n' for k, v in style.items())
     write(CACHE / "terminal-alacritty.toml",
+          font + f"\n[window]\nopacity = {TERM_OPACITY}\n\n" +
           f'[colors.primary]\nbackground = "{t["bg"]}"\nforeground = "{t["fg"]}"\n\n'
           f'[colors.cursor]\ncursor = "{t["cursor"]}"\ntext = "{t["cursor_text"]}"\n\n'
           f'[colors.selection]\nbackground = "{t["selection"]}"\ntext = "CellForeground"\n\n'
@@ -562,6 +630,8 @@ def mpv():
 
 
 TERMINALS = [alacritty, ptyxis, gnome_terminal]
+# What follows the skin: `theme-sync skin`, run by Quickshell on every switch.
+SKINNED = [hyprland, btop, starship, alacritty, ptyxis, gnome_terminal]
 TARGETS = [hyprland, hyprlock, btop, starship, kitty, alacritty, ptyxis, gnome_terminal, rofi, icons, gtk, kde, vscode, chromium, neovim, mpv]
 
 
@@ -569,7 +639,7 @@ def main():
     # `theme-sync terminal` themes only the terminals (what the Ubuntu
     # laptop's waypaper/wallpaper_update.sh asks for); `theme-sync icons` only
     # the folder colour; `theme-sync mpv` only the player's.
-    targets = {"terminal": TERMINALS, "icons": [icons], "mpv": [mpv]}.get(" ".join(sys.argv[1:]), TARGETS)
+    targets = {"terminal": TERMINALS, "skin": SKINNED, "icons": [icons], "mpv": [mpv]}.get(" ".join(sys.argv[1:]), TARGETS)
     failures = []
     for target in targets:
         try:

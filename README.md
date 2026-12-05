@@ -24,7 +24,10 @@ here: run `bootstrap/install-icon-font.sh` once, then restart Quickshell.
 
 The bar has skins: the palette button at its right end switches between Glass
 (the original) and Neon (cyberpunk), and remembers the choice
-(`qs ipc call skin set neon` does the same from a shell). Neon's fonts are
+(`qs ipc call skin set neon` does the same from a shell). The rest of the
+desktop follows it through `theme-sync skin`: the terminal (colours, font,
+opacity), the starship prompt, the window borders and corners, and btop.
+Neon's fonts are
 downloaded too: run `bootstrap/install-skin-fonts.sh` once, then restart
 Quickshell.
 

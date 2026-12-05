@@ -148,7 +148,8 @@ hl.config({
 
     decoration = {
         -- Rounder, to sit with the bar's pills.
-        rounding       = 10,
+        -- The Neon skin (theme-sync) asks for nearly square corners instead.
+        rounding       = theme.rounding or 10,
         rounding_power = 2,
 
         active_opacity   = 1.0,

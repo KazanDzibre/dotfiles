@@ -10,6 +10,10 @@ pragma Singleton
 //
 // From a shell: qs ipc call skin set neon | qs ipc call skin next
 // The fonts: bootstrap/install-skin-fonts.sh (missing ones fall back to Inter).
+//
+// The choice lives in ~/.cache/skin, outside Quickshell, so the rest of the
+// desktop can follow it: on every switch `theme-sync skin` re-themes the
+// terminals, the prompt, the window borders and btop.
 
 import Quickshell
 import Quickshell.Io
@@ -43,6 +47,8 @@ Singleton {
       return;
     root.skin = id;
     file.setText(id);
+    // A beat later, so the file is written before theme-sync reads it.
+    Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec \"$HOME/.local/bin/theme-sync\" skin"]);
     root.glitching = true;
     glitchEnd.restart();
   }
@@ -60,7 +66,7 @@ Singleton {
 
   FileView {
     id: file
-    path: Quickshell.cachePath("skin")
+    path: Quickshell.env("HOME") + "/.cache/skin"
 
     onLoaded: {
       const saved = text().trim();

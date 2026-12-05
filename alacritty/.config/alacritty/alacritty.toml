@@ -2,9 +2,11 @@
 # (Hyprland blurs what's behind it), the bar's typeface, room around the text
 # and a thin cursor in the accent colour.
 #
-# The colours are not here. theme-sync writes them to
-# ~/.cache/wal/terminal-alacritty.toml on every wallpaper change, and the
-# import below picks them up live. The same palette, font and opacity go to
+# The colours, the font family and the window's opacity are not here.
+# theme-sync writes them to ~/.cache/wal/terminal-alacritty.toml on every
+# wallpaper change and every skin switch (Glass follows the wallpaper; Neon is
+# near-black glass, neon colours and JetBrains Mono), and the import below
+# picks them up live. The same palette, font and opacity go to
 # Ptyxis / GNOME Terminal on the Ubuntu laptop (theme-sync again), so both
 # terminals look the same.
 
@@ -21,9 +23,6 @@ WINIT_X11_SCALE_FACTOR = "1"
 padding = { x = 16, y = 12 }
 dynamic_padding = true
 decorations = "None"
-# The control centre's glass, a little thicker so text stays readable on a
-# bright wallpaper. Ptyxis and GNOME Terminal get the same (theme-sync).
-opacity = 0.65
 title = "Alacritty"
 dimensions = { columns = 100, lines = 30 }
 class = { instance = "Alacritty", general = "Alacritty" }
@@ -33,10 +32,6 @@ history = 10000
 multiplier = 3
 
 [font]
-normal = { family = "FantasqueSansM Nerd Font Mono", style = "Regular" }
-bold = { family = "FantasqueSansM Nerd Font Mono", style = "Bold" }
-italic = { family = "FantasqueSansM Nerd Font Mono", style = "Italic" }
-bold_italic = { family = "FantasqueSansM Nerd Font Mono", style = "Bold Italic" }
 size = 12
 # A little more air between lines.
 offset = { x = 0, y = 2 }
