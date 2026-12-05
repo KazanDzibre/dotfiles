@@ -22,7 +22,8 @@ Singleton {
 
   // ------------------------------------------------------------------- mode
   property string mode: "dark"
-  readonly property bool isLight: mode === "light"
+  // The Neon skin is always dark: its glow means nothing on a pale ground.
+  readonly property bool isLight: mode === "light" && !Skin.neon
 
   function toggleMode() {
     root.mode = root.isLight ? "dark" : "light";
@@ -163,23 +164,32 @@ Singleton {
   readonly property real bgHue: Math.max(0, walBg.hslHue)
   readonly property real fgHue: Math.max(0, walFg.hslHue)
 
+  // ------------------------------------------------------------ neon skin
+  // The Neon skin (Skin.qml) doesn't follow the wallpaper: its three signal
+  // colours are the look. Cyan is information, magenta is live/now, the
+  // hazard yellow is "act on this".
+  readonly property color neonCyan: "#3ef2ff"
+  readonly property color neonHot: "#ff2bd6"
+  readonly property color neonHazard: "#f7e94a"
+  readonly property color neonInk: "#05060d"
+
   // ----------------------------------------------------------- the four roots
-  readonly property color base: isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
+  readonly property color base: Skin.neon ? neonInk : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
 
-  readonly property color fg: isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
+  readonly property color fg: Skin.neon ? "#d9f6ff" : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
 
-  readonly property color fgDim: isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
+  readonly property color fgDim: Skin.neon ? "#8fb3c2" : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
 
   // Dark mode forces the accent bright enough to read on near-black; light mode
   // forces it dark enough to read on near-white. Same hue either way.
-  readonly property color accent: isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
+  readonly property color accent: Skin.neon ? neonCyan : isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
 
   // ---------------------------------------------------------- derived tones
   // All relative to the four above, so they follow the mode automatically.
   // The pills and panels are liquid glass: a thin tint of the base over
   // Hyprland's blur of the wallpaper, with GlassSheen's light on top. (The
   // Dynamic Island doesn't use this; it stays solid black.)
-  readonly property color island: Qt.rgba(base.r, base.g, base.b, isLight ? 0.50 : 0.36)
+  readonly property color island: Skin.neon ? Qt.rgba(0.02, 0.024, 0.05, 0.86) : Qt.rgba(base.r, base.g, base.b, isLight ? 0.50 : 0.36)
   readonly property color raised: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.12 : 0.13)
   readonly property color hover: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.14 : 0.16)
   readonly property color border: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.13 : 0.09)
@@ -188,9 +198,9 @@ Singleton {
   // Status colours are fixed per mode — a low battery has to read as "low"
   // whatever the wallpaper is doing — but the pastels that work on black are
   // invisible on white, so each has a darker twin.
-  readonly property color good: isLight ? "#2e7d32" : "#a6e3a1"
-  readonly property color warn: isLight ? "#a35c00" : "#f9e2af"
-  readonly property color crit: isLight ? "#c62828" : "#f38ba8"
+  readonly property color good: Skin.neon ? "#7dffb2" : isLight ? "#2e7d32" : "#a6e3a1"
+  readonly property color warn: Skin.neon ? neonHazard : isLight ? "#a35c00" : "#f9e2af"
+  readonly property color crit: Skin.neon ? "#ff3d5a" : isLight ? "#c62828" : "#f38ba8"
 
   // ------------------------------------------------------------- dimensions
   // The display is 1920x1200 at scale 1.5, so only 1280x800 logical pixels.
@@ -207,9 +217,11 @@ Singleton {
   // bootstrap/install-icon-font.sh); the clock skins and code keep the
   // monospace. Numbers in Inter use tabular digits
   // (`font.features: Theme.tabular`) so counters and percentages don't jiggle.
-  readonly property string textFamily: "Inter"
-  readonly property string iconFamily: "Material Symbols Rounded"
-  readonly property string monoFamily: "FantasqueSansM Nerd Font"
+  // The Neon skin swaps all three (bootstrap/install-skin-fonts.sh); Sharp
+  // has the same codepoints as Rounded, so Icons.qml serves both.
+  readonly property string textFamily: Skin.neon ? "Chakra Petch" : "Inter"
+  readonly property string iconFamily: Skin.neon ? "Material Symbols Sharp" : "Material Symbols Rounded"
+  readonly property string monoFamily: Skin.neon ? "Share Tech Mono" : "FantasqueSansM Nerd Font"
   readonly property var tabular: ({ "tnum": 1 })
   // Older name, kept for anything that still asks for it: the icon font.
   readonly property string fontFamily: iconFamily

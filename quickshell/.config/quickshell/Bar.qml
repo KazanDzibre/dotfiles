@@ -101,6 +101,7 @@ Scope {
 
           dropDelay: 0
           id: workspacesIsland
+          neonEdge: "left"
 
           // Each bar lists only its own screen's workspaces, so the three
           // monitors do not all show the same row.
@@ -189,6 +190,8 @@ Scope {
         Island {
           dropDelay: 340
           opacity: status.panelOut ? 0 : 1
+          neonEdge: "right"
+          neonColor: Theme.neonHot
           // Keep its place in the row while invisible, or the tray would
           // slide over into the gap.
           visible: true
@@ -207,6 +210,23 @@ Scope {
           padding: 10
 
           RecordButton {}
+        }
+
+        // Switches the whole look (Skin.qml): Glass, Neon, more later.
+        Island {
+          dropDelay: 420
+          padding: 8
+          tappable: true
+          neonColor: Theme.neonHazard
+          onTapped: Skin.next()
+
+          Text {
+            text: Icons.palette
+            font.family: Theme.iconFamily
+            font.pixelSize: Theme.iconSize + 2
+            color: Skin.neon ? Theme.neonHazard : Theme.fgDim
+            anchors.verticalCenter: parent.verticalCenter
+          }
         }
       }
     }

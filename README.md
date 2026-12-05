@@ -22,6 +22,12 @@ run `bootstrap/install-mpv-ui.sh` once after stowing `mpv`.
 The bar's icons are Material Symbols Rounded, also downloaded rather than stored
 here: run `bootstrap/install-icon-font.sh` once, then restart Quickshell.
 
+The bar has skins: the palette button at its right end switches between Glass
+(the original) and Neon (cyberpunk), and remembers the choice
+(`qs ipc call skin set neon` does the same from a shell). Neon's fonts are
+downloaded too: run `bootstrap/install-skin-fonts.sh` once, then restart
+Quickshell.
+
 Stow refuses to overwrite files that already exist. If a package reports a
 conflict, move the existing file out of the way and run it again, or use
 `stow --adopt` to pull the existing file into the repo (then check `git diff`,

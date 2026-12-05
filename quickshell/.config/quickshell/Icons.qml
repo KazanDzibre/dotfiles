@@ -149,6 +149,7 @@ Singleton {
   readonly property string wallpaper: String.fromCodePoint(0xe1bc)
   readonly property string timer: String.fromCodePoint(0xe425)
   readonly property string sparkle: String.fromCodePoint(0xe65f)
+  readonly property string palette: String.fromCodePoint(0xe40a)
   readonly property string record: String.fromCodePoint(0xe837)
   readonly property string shelf: String.fromCodePoint(0xe1a1)
   readonly property string weatherCloudy: String.fromCodePoint(0xf15c)

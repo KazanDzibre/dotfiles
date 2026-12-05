@@ -39,9 +39,16 @@ Item {
   implicitHeight: 18
 
   // SUPER+N: dots become numbered pills.
-  readonly property bool numbered: WorkspaceNumbers.shown
-  readonly property real dotW: numbered ? 17 : 8
-  readonly property real dotH: numbered ? 14 : 8
+  // The Neon skin always shows them, as square tabs: 01, 02, 03.
+  readonly property bool numbered: WorkspaceNumbers.shown || Skin.neon
+  readonly property real dotW: Skin.neon ? 22 : numbered ? 17 : 8
+  readonly property real dotH: Skin.neon ? 16 : numbered ? 14 : 8
+  readonly property real dotRadius: Skin.neon ? 1 : dotH / 2
+
+  function label(id) {
+    const l = WorkspaceNumbers.label(id);
+    return Skin.neon && /^[0-9]$/.test(String(l)) ? "0" + l : l;
+  }
 
   // Number colour on a dot: dark on a bright colour, light on a dark or faint one.
   function ink(c) {
@@ -206,7 +213,9 @@ Item {
           }
         }
 
-        readonly property color tone: slot.urgent ? Theme.crit : slot.focused ? Theme.accent : slot.appHex ? slot.tinted(mouse.containsMouse ? 1 : slot.active ? 0.95 : 0.75) : slot.active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) : mouse.containsMouse ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55) : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.28)
+        // Neon: dark tabs with the app's colour in the number; only the
+        // focused one lights up in cyan.
+        readonly property color tone: Skin.neon && !slot.urgent && !slot.focused ? Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.14 : slot.active ? 0.1 : 0.06) : slot.urgent ? Theme.crit : slot.focused ? Theme.accent : slot.appHex ? slot.tinted(mouse.containsMouse ? 1 : slot.active ? 0.95 : 0.75) : slot.active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) : mouse.containsMouse ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55) : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.28)
 
         Rectangle {
           id: dot
@@ -214,7 +223,7 @@ Item {
           anchors.centerIn: parent
           width: root.dotW
           height: root.dotH
-          radius: height / 2
+          radius: root.dotRadius
           color: slot.tone
 
           Behavior on width {
@@ -234,9 +243,9 @@ Item {
 
           Text {
             anchors.centerIn: parent
-            text: WorkspaceNumbers.label(slot.modelData.id)
-            color: root.ink(slot.tone)
-            font.family: Theme.textFamily
+            text: root.label(slot.modelData.id)
+            color: Skin.neon && !slot.urgent && !slot.focused ? (slot.appHex ? slot.tinted(1) : Theme.fgDim) : root.ink(slot.tone)
+            font.family: Skin.neon ? Theme.monoFamily : Theme.textFamily
             font.features: Theme.tabular
             font.pixelSize: 11
             font.bold: true
@@ -306,7 +315,7 @@ Item {
     x: Math.min(root.ghostLeft, root.ghostRight)
     width: Math.max(root.dotW, Math.abs(root.ghostRight - root.ghostLeft))
     height: root.dotH
-    radius: height / 2
+    radius: root.dotRadius
     color: pill.color
     opacity: 0.25
   }
@@ -347,7 +356,7 @@ Item {
     x: Math.min(root.edgeLeft, root.edgeRight)
     width: Math.max(root.dotW, Math.abs(root.edgeRight - root.edgeLeft))
     height: root.dotH
-    radius: height / 2
+    radius: root.dotRadius
     color: root.activeSlot ? root.activeSlot.tone : Theme.accent
 
     Behavior on height {
@@ -361,9 +370,9 @@ Item {
     // The pill covers the active dot, so it carries that number itself.
     Text {
       anchors.centerIn: parent
-      text: root.activeSlot ? WorkspaceNumbers.label(root.activeSlot.modelData.id) : ""
+      text: root.activeSlot ? root.label(root.activeSlot.modelData.id) : ""
       color: root.ink(pill.color)
-      font.family: Theme.textFamily
+      font.family: Skin.neon ? Theme.monoFamily : Theme.textFamily
       font.features: Theme.tabular
       font.pixelSize: 11
       font.bold: true

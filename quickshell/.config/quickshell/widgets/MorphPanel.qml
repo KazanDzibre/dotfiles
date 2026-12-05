@@ -283,6 +283,7 @@ PanelWindow {
   Halo {
     target: shape
     shadow: true
+    visible: !Skin.neon
   }
 
   Rectangle {
@@ -293,16 +294,34 @@ PanelWindow {
     y: root.pillTop
     width: root.useStart ? root.startW : root.opened ? root.openWidth : root.pillWidth
     height: root.useStart ? root.startH : root.opened ? root.openHeight : root.pillHeight
-    radius: Math.min(height / 2, 22)
+    radius: Skin.neon ? 0 : Math.min(height / 2, 22)
     clip: true
 
-    color: Theme.island
-    border.width: 1
+    color: Skin.neon ? "transparent" : Theme.island
+    border.width: Skin.neon ? 0 : 1
     border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.16)
 
     GlassSheen {
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
+      visible: !Skin.neon
+    }
+
+    // Neon skin: a dark cut-corner slab, cyan hairline round it and a solid
+    // cyan line along the top, like the island's cards.
+    CutShape {
+      visible: Skin.neon
+      cut: Math.min(16, parent.height / 3)
+      fill: Qt.rgba(0.012, 0.016, 0.035, 0.95)
+      stroke: Qt.rgba(Theme.neonCyan.r, Theme.neonCyan.g, Theme.neonCyan.b, 0.35)
+    }
+    Rectangle {
+      visible: Skin.neon && root.progress > 0.05
+      x: Math.min(16, parent.height / 3)
+      width: parent.width - x
+      height: 2
+      color: Theme.neonCyan
+      opacity: Math.min(1, root.progress * 2)
     }
 
     // Only drawn while open or on the way back; at rest the bar's pill shows.

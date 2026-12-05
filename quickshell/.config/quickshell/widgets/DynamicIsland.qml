@@ -70,7 +70,7 @@ PanelWindow {
   // rather than Theme.fg (which is dark in light mode).
   readonly property color ink: "#f4efe2"
   readonly property color inkDim: Qt.rgba(0.96, 0.94, 0.89, 0.55)
-  readonly property color hot: Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
+  readonly property color hot: Skin.neon ? Theme.neonHot : Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
   readonly property color good: "#8ad79a"
   readonly property int compactH: 28
   // The resting island's width, the same for the clock (every skin) and for
@@ -1678,6 +1678,24 @@ PanelWindow {
   // blurring a moving shape is what used to make the island stutter.
   readonly property color rim: Qt.rgba(1, 1, 1, 0.2)
 
+  // Neon skin (Skin.qml): the island keeps its black but trades the rounded
+  // pill for cut corners, a neon underline and a glow in the colour of what
+  // it is saying. Not while it's the terminal's or the TV's shape, which keep
+  // their own corners so the hand-off has no seam.
+  readonly property bool neonCut: Skin.neon && mode !== "term" && mode !== "park"
+  readonly property real neonCutSize: shape.height > 60 ? 16 : 10
+  readonly property color neonEdge: {
+    if (mode === "music" || mode === "player" || mode === "peek")
+      return Theme.neonHot;
+    if (mode === "charging")
+      return Theme.good;
+    if (mode === "claudeWaiting")
+      return Theme.neonHazard;
+    if (mode === "alert" || mode === "alertCard")
+      return alertColor;
+    return Theme.neonCyan;
+  }
+
   Repeater {
     model: [
       {
@@ -1704,8 +1722,15 @@ PanelWindow {
       radius: shape.radius + modelData.d
       scale: shape.scale
       color: "transparent"
-      border.width: 1.5
+      border.width: root.neonCut ? 0 : 1.5
       border.color: Qt.rgba(1, 1, 1, modelData.a)
+
+      CutShape {
+        visible: root.neonCut
+        cut: root.neonCutSize + modelData.d * 0.42
+        stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, modelData.a * 3.2)
+        strokeWidth: 1.5
+      }
       // Gone while the island is the terminal's shape, which has no halo.
       opacity: root.mode === "term" ? 0 : 1
       Behavior on opacity {
@@ -1736,9 +1761,9 @@ PanelWindow {
     width: root.size[0] + root.tailTarget
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
-    radius: Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : 30)
-    color: "#050403"
-    border.width: 1
+    radius: root.neonCut ? 0 : Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : 30)
+    color: root.neonCut ? "transparent" : "#050403"
+    border.width: root.neonCut ? 0 : 1
     // No rim while it's the terminal's shape, so the hand-over has no seam.
     border.color: root.mode === "term" ? "transparent" : root.rim
     clip: true
@@ -1756,6 +1781,27 @@ PanelWindow {
         yScale: 1 - root.stretch * 0.006
       }
     ]
+
+    // The Neon slab and its underline, under everything the island shows.
+    CutShape {
+      visible: root.neonCut
+      cut: root.neonCutSize
+      fill: "#000000"
+      stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, 0.35)
+    }
+    Rectangle {
+      visible: root.neonCut
+      x: 0
+      y: shape.height - 2
+      width: shape.width - root.neonCutSize
+      height: 2
+      color: root.neonEdge
+      Behavior on color {
+        ColorAnimation {
+          duration: Theme.motionBase
+        }
+      }
+    }
 
     Behavior on width {
       NumberAnimation {
@@ -6806,11 +6852,26 @@ PanelWindow {
       x: bub.absorbed ? -6 : 6
       width: root.compactH
       height: root.compactH
-      radius: height / 2
-      color: "#050403"
-      border.width: 1
+      radius: Skin.neon ? 0 : height / 2
+      color: Skin.neon ? "transparent" : "#050403"
+      border.width: Skin.neon ? 0 : 1
       border.color: root.rim
       opacity: bub.on && !bub.absorbed ? 1 : 0
+
+      // Neon: a small cut-corner slab with a faint glow, like the island.
+      CutShape {
+        visible: Skin.neon
+        cut: 7
+        grow: 2
+        stroke: Qt.rgba(Theme.neonCyan.r, Theme.neonCyan.g, Theme.neonCyan.b, bub.hovered ? 0.45 : 0.2)
+        strokeWidth: 1.5
+      }
+      CutShape {
+        visible: Skin.neon
+        cut: 7
+        fill: "#000000"
+        stroke: Qt.rgba(Theme.neonCyan.r, Theme.neonCyan.g, Theme.neonCyan.b, 0.5)
+      }
       scale: bub.on && !bub.absorbed ? (bubArea.pressed ? 0.88 : 1) : 0.3
 
       Behavior on x {
@@ -6955,12 +7016,12 @@ PanelWindow {
         root.view = "player";
       }
 
-      // The cover, round like the bubble; dimmed while paused.
+      // The cover, round like the bubble (square in Neon); dimmed while paused.
       Art {
         anchors.centerIn: parent
         width: root.compactH - 6
         height: root.compactH - 6
-        corner: width / 2
+        corner: Skin.neon ? 2 : width / 2
         opacity: Media.playing ? 1 : 0.5
       }
     }

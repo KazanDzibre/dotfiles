@@ -296,6 +296,9 @@ phase_fonts() {
 phase_iconfont() {
     say "Installing the icon font"
     "$REPO/bootstrap/install-icon-font.sh" || fail "icon font"
+    # The skins' fonts (Neon: Chakra Petch, Share Tech Mono, Material Symbols
+    # Sharp). Optional: a skin without its fonts falls back to Inter.
+    "$REPO/bootstrap/install-skin-fonts.sh" || fail "skin fonts"
 }
 
 # --------------------------------------------------------------- quickshell

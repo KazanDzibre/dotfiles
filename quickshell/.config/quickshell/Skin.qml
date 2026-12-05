@@ -1,0 +1,86 @@
+pragma Singleton
+
+// Skin.qml — which whole look the shell wears. A skin is more than colours:
+// fonts, the pills' shape, glow and accents all follow it (Theme.qml reads
+// it, Island.qml and DynamicIsland.qml draw from it). Picked with the skin
+// button at the right end of the bar, remembered across restarts.
+//
+//   glass  the original: liquid glass pills, Inter, colours from the wallpaper
+//   neon   cyberpunk: cut corners, neon glow, Chakra Petch, hazard accents
+//
+// From a shell: qs ipc call skin set neon | qs ipc call skin next
+// The fonts: bootstrap/install-skin-fonts.sh (missing ones fall back to Inter).
+
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+Singleton {
+  id: root
+
+  readonly property var skins: [
+    {
+      id: "glass",
+      name: "Glass",
+      blurb: "Liquid glass pills, Inter, colours from the wallpaper"
+    },
+    {
+      id: "neon",
+      name: "Neon",
+      blurb: "Cut corners, neon glow, Chakra Petch, hazard accents"
+    }
+  ]
+
+  property string skin: "glass"
+  readonly property bool neon: root.skin === "neon"
+  readonly property string name: (root.skins.find(s => s.id === root.skin) ?? root.skins[0]).name
+
+  // True for a moment after a switch: the bar's pills glitch while it is.
+  property bool glitching: false
+
+  function set(id) {
+    if (!root.skins.some(s => s.id === id) || id === root.skin)
+      return;
+    root.skin = id;
+    file.setText(id);
+    root.glitching = true;
+    glitchEnd.restart();
+  }
+
+  function next() {
+    const i = root.skins.findIndex(s => s.id === root.skin);
+    root.set(root.skins[(i + 1) % root.skins.length].id);
+  }
+
+  Timer {
+    id: glitchEnd
+    interval: 420
+    onTriggered: root.glitching = false
+  }
+
+  FileView {
+    id: file
+    path: Quickshell.cachePath("skin")
+
+    onLoaded: {
+      const saved = text().trim();
+      if (root.skins.some(s => s.id === saved))
+        root.skin = saved;
+    }
+    onLoadFailed: Qt.callLater(() => file.setText(root.skin))
+  }
+
+  IpcHandler {
+    target: "skin"
+
+    function set(id: string): void {
+      root.set(id);
+    }
+    function next(): void {
+      root.next();
+    }
+    function get(): string {
+      return root.skin;
+    }
+  }
+}
