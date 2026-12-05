@@ -65,7 +65,7 @@
   "theme": {
     "mode": "system",
     "light": "One Light",
-    "dark": "Gruvbox Dark Hard",
+    "dark": "Neon",
   },
   // number + relativenumber
   "relative_line_numbers": "enabled",
