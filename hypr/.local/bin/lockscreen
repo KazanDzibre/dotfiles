@@ -1,0 +1,9 @@
+#!/bin/sh
+# lockscreen — hyprlock in the current skin's look. The Neon skin has its own
+# layout (~/.config/hypr/hyprlock-neon.conf); anything else, or a missing
+# file, gets the default hyprlock.conf. Arguments pass through to hyprlock.
+neon=$HOME/.config/hypr/hyprlock-neon.conf
+if [ "$(cat "$HOME/.cache/skin" 2>/dev/null)" = neon ] && [ -r "$neon" ]; then
+  exec hyprlock -c "$neon" "$@"
+fi
+exec hyprlock "$@"

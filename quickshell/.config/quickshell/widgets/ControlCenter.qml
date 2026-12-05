@@ -926,7 +926,7 @@ MorphPanel {
         label: "Lock",
         glyph: Icons.lock,
         confirm: false,
-        cmd: ["hyprlock"]
+        cmd: ["sh", "-c", "if [ -x ~/.local/bin/lockscreen ]; then ~/.local/bin/lockscreen; else hyprlock; fi"]
       },
       {
         id: "suspend",

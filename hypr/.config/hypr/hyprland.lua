@@ -73,9 +73,10 @@ end)
 
 -- The cursor: Bibata Modern Classic, installed by bootstrap/install-cursor.sh
 -- (which also sets it for GTK and Qt apps). Change the size there too.
-hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+-- (the Neon skin's recoloured copy when theme-sync says so: theme.cursor).
+hl.env("XCURSOR_THEME", theme.cursor or "Bibata-Modern-Classic")
 hl.env("XCURSOR_SIZE", "20")
-hl.env("HYPRCURSOR_THEME", "Bibata-Modern-Classic")
+hl.env("HYPRCURSOR_THEME", theme.cursor or "Bibata-Modern-Classic")
 hl.env("HYPRCURSOR_SIZE", "20")
 -- Lets Qt and KDE apps (Dolphin, Ark…) use the colour scheme theme-sync writes.
 hl.env("QT_QPA_PLATFORMTHEME", "kde")
@@ -352,7 +353,7 @@ hl.bind(mainMod .. " + SHIFT + R", hl.dsp.reload_config())
 -- Lock. The bar is told around it, so after unlocking the island can say what
 -- happened while you were away (Welcome.qml). `pidof` keeps a second press
 -- from stacking another lock on top.
-hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("pidof hyprlock || { qs ipc call welcome away; hyprlock; qs ipc call welcome back; }"))
+hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("pidof hyprlock || { qs ipc call welcome away; if [ -x ~/.local/bin/lockscreen ]; then ~/.local/bin/lockscreen; else hyprlock; fi; qs ipc call welcome back; }"))
 
 -- Sway-style tabbed workspace. SUPER+W stacks every tiled window on the
 -- workspace into one tabbed group; SUPER+E dissolves it back to tiling;

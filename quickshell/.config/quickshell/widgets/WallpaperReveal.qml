@@ -8,6 +8,10 @@
 // old wallpaper stays visible around the circle for the whole animation; once
 // waypaper is done too, the surface unmaps and what's left is the real
 // wallpaper, pixel for pixel the same.
+//
+// In the Neon skin it arrives in blocks instead: a grid of squares sweeping in
+// from a random corner, slightly out of order, each flashing a neon outline as
+// it lands.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -27,6 +31,25 @@ Scope {
       property bool active: false
       property bool grown: false
       property real radius: 0
+
+      // Neon: the block grid. progress runs 0 → 1; a block shows once it
+      // passes that block's threshold.
+      property real progress: 0
+      readonly property int cols: 16
+      readonly property int rows: Math.max(1, Math.round(cols * height / Math.max(1, width)))
+      property var thresholds: []
+
+      function shuffleBlocks() {
+        const fromRight = Math.random() < 0.5, fromBottom = Math.random() < 0.5;
+        const t = [];
+        for (let r = 0; r < win.rows; r++)
+          for (let c = 0; c < win.cols; c++) {
+            const x = fromRight ? win.cols - 1 - c : c, y = fromBottom ? win.rows - 1 - r : r;
+            const diag = (x + y) / Math.max(1, win.cols + win.rows - 2);
+            t.push(Math.min(0.9, diag * 0.72 + Math.random() * 0.18));
+          }
+        win.thresholds = t;
+      }
 
       // Half the diagonal reaches the corners; the extra covers the soft edge.
       readonly property real fullRadius: Math.sqrt(width * width + height * height) / 2 + 80
@@ -58,6 +81,8 @@ Scope {
           finish.stop();
           win.grown = false;
           win.radius = 0;
+          win.progress = 0;
+          win.shuffleBlocks();
           image.source = "file://" + path;
           win.active = true;
           win.tryStart();
@@ -94,6 +119,7 @@ Scope {
           win.active = false;
           win.grown = false;
           win.radius = 0;
+          win.progress = 0;
         }
       }
 
@@ -104,14 +130,23 @@ Scope {
           target: win
           property: "radius"
           from: 0
-          to: win.fullRadius
-          duration: 1400
+          to: Skin.neon ? 0 : win.fullRadius
+          duration: Skin.neon ? 0 : 1400
           easing.type: Easing.InOutCubic
+        }
+        // Neon: the block sweep, then a beat for the last flashes to fade.
+        NumberAnimation {
+          target: win
+          property: "progress"
+          from: 0
+          to: Skin.neon ? 1.1 : 0
+          duration: Skin.neon ? 1300 : 0
+          easing.type: Easing.Linear
         }
         NumberAnimation {
           target: revealed
           property: "scale"
-          from: 1.1
+          from: Skin.neon ? 1 : 1.1
           to: 1
           duration: 1400
           easing.type: Easing.InOutCubic
@@ -149,7 +184,22 @@ Scope {
         visible: false
         layer.enabled: true
 
+        Repeater {
+          model: Skin.neon ? win.thresholds.length : 0
+
+          delegate: Rectangle {
+            required property int index
+            x: (index % win.cols) * win.width / win.cols
+            y: Math.floor(index / win.cols) * win.height / win.rows
+            width: Math.ceil(win.width / win.cols) + 1
+            height: Math.ceil(win.height / win.rows) + 1
+            color: "white"
+            visible: win.progress >= win.thresholds[index]
+          }
+        }
+
         Rectangle {
+          visible: !Skin.neon
           anchors.centerIn: parent
           width: win.radius * 2
           height: width
@@ -168,7 +218,28 @@ Scope {
         maskEnabled: true
         maskSource: circle
         maskThresholdMin: 0.5
-        maskSpreadAtMin: 0.25
+        maskSpreadAtMin: Skin.neon ? 0 : 0.25
+      }
+
+      // Neon: each block flashes as it lands — a neon outline and a faint
+      // tint that fade over a short moment. Colours alternate along the sweep.
+      Repeater {
+        model: Skin.neon ? win.thresholds.length : 0
+
+        delegate: Rectangle {
+          required property int index
+          readonly property real age: win.progress - win.thresholds[index]
+          x: (index % win.cols) * win.width / win.cols
+          y: Math.floor(index / win.cols) * win.height / win.rows
+          width: win.width / win.cols
+          height: win.height / win.rows
+          readonly property color neon: (index * 7) % 3 === 0 ? Theme.neonLive : Theme.neonInfo
+          color: Qt.rgba(neon.r, neon.g, neon.b, 0.22 * opacity)
+          border.width: 1.5
+          border.color: neon
+          opacity: age < 0 ? 0 : Math.max(0, 1 - age / 0.12)
+          visible: opacity > 0
+        }
       }
     }
   }

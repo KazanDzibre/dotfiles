@@ -230,6 +230,7 @@ def hyprland():
     text = "rgba({bare(N_FG)}ff)",
     text_on_active = "rgba({bare(N_INK)}ff)",
     rounding = 3,
+    cursor = "{CURSOR_NEON}",
 }}
 """)
         run("hyprctl", "reload")
@@ -255,6 +256,13 @@ $surface = rgb({bare(SURFACE)})
 $text = rgb({bare(FG)})
 $dim = rgb({bare(DIM)})
 $base = rgb({bare(BG)})
+$neon_info = rgb({bare(N_CYAN)})
+$neon_live = rgb({bare(N_HOT)})
+$hazard = rgb({bare(N_HAZARD)})
+$crit = rgb({bare(N_CRIT)})
+$ink = rgb({bare(N_INK)})
+$neon_text = rgb({bare(N_FG)})
+$neon_dim = rgb({bare(N_DIM)})
 """ + (f"$wallpaper = {wallpaper}\n" if wallpaper and os.path.isfile(wallpaper) else ""))
 
 
@@ -765,10 +773,78 @@ def zed():
         f.write(text[:m.start(2)] + want + text[m.end(2):])
 
 
+CURSOR_BASE, CURSOR_NEON, CURSOR_SIZE = "Bibata-Modern-Classic", "Bibata-Neon", 20
+
+
+def neon_cursor(colour):
+    # Bibata Modern Classic recoloured: its black body stays black and its
+    # white outline becomes `colour`, anti-aliasing included. Xcursor files
+    # are a table of 32-bit premultiplied ARGB images; each pixel's
+    # brightness becomes the neon colour's strength. Built into
+    # ~/.local/share/icons/Bibata-Neon, and only again when the colour
+    # changes (the stamp file).
+    import numpy as np
+    src = HOME / ".local/share/icons" / CURSOR_BASE
+    dst = HOME / ".local/share/icons" / CURSOR_NEON
+    if not (src / "cursors").is_dir():
+        return False
+    stamp = dst / ".colour"
+    if stamp.exists() and stamp.read_text() == colour:
+        return True
+    nr, ng, nb = (round(v * 255) for v in rgb(colour))
+    tmp = dst.with_name(CURSOR_NEON + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    (tmp / "cursors").mkdir(parents=True)
+    for f in (src / "cursors").iterdir():
+        out = tmp / "cursors" / f.name
+        if f.is_symlink():
+            os.symlink(os.readlink(f), out)
+            continue
+        data = bytearray(f.read_bytes())
+        if data[:4] != b"Xcur":
+            out.write_bytes(data)
+            continue
+        ntoc = int.from_bytes(data[12:16], "little")
+        for i in range(ntoc):
+            kind, _, pos = (int.from_bytes(data[16 + i * 12 + k:20 + i * 12 + k], "little") for k in (0, 4, 8))
+            if kind != 0xfffd0002:
+                continue
+            w = int.from_bytes(data[pos + 16:pos + 20], "little")
+            h = int.from_bytes(data[pos + 20:pos + 24], "little")
+            start = pos + 36
+            px = np.frombuffer(data, dtype="<u4", count=w * h, offset=start).copy()
+            a = px >> 24
+            light = np.maximum(np.maximum((px >> 16) & 255, (px >> 8) & 255), px & 255)
+            r, g, b = (light * c // 255 for c in (nr, ng, nb))
+            data[start:start + w * h * 4] = ((a << 24) | (r << 16) | (g << 8) | b).astype("<u4").tobytes()
+        out.write_bytes(bytes(data))
+    # Not Inherits=Bibata-Modern-Classic: Hyprland then serves the
+    # inherited theme's white-outlined images instead of these.
+    (tmp / "index.theme").write_text(f"[Icon Theme]\nName={CURSOR_NEON}\nComment=Bibata Modern Classic in the Neon skin's colour (theme-sync)\nInherits=hicolor\n")
+    (tmp / ".colour").write_text(colour)
+    shutil.rmtree(dst, ignore_errors=True)
+    os.replace(tmp, dst)
+    return True
+
+
+def cursor():
+    # Neon wears the recoloured cursor; Glass the original. Hyprland is told
+    # now (setcursor); hyprland.lua reads `cursor` from hypr-colors.lua at
+    # login, and GTK apps take gsettings.
+    name = CURSOR_NEON if NEON and neon_cursor(N_CYAN) else CURSOR_BASE
+    if NEON and name == CURSOR_NEON:
+        # A new colour rebuilt the theme under the same name: going via the
+        # original makes Hyprland drop its cached images and load the new.
+        run("hyprctl", "setcursor", CURSOR_BASE, str(CURSOR_SIZE))
+    run("hyprctl", "setcursor", name, str(CURSOR_SIZE))
+    if shutil.which("gsettings"):
+        run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", name)
+
+
 TERMINALS = [alacritty, ptyxis, gnome_terminal]
 # What follows the skin: `theme-sync skin`, run by Quickshell on every switch.
-SKINNED = [hyprland, btop, starship, alacritty, ptyxis, gnome_terminal, zed]
-TARGETS = [hyprland, hyprlock, btop, starship, kitty, alacritty, ptyxis, gnome_terminal, rofi, icons, gtk, kde, vscode, chromium, neovim, mpv, zed]
+SKINNED = [hyprland, btop, starship, alacritty, ptyxis, gnome_terminal, zed, cursor]
+TARGETS = [hyprland, hyprlock, btop, starship, kitty, alacritty, ptyxis, gnome_terminal, rofi, icons, gtk, kde, vscode, chromium, neovim, mpv, zed, cursor]
 
 
 def main():
