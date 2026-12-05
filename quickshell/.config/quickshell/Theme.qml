@@ -165,24 +165,53 @@ Singleton {
   readonly property real fgHue: Math.max(0, walFg.hslHue)
 
   // ------------------------------------------------------------ neon skin
-  // The Neon skin (Skin.qml) doesn't follow the wallpaper: its three signal
-  // colours are the look. Cyan is information, magenta is live/now, the
-  // hazard yellow is "act on this".
-  readonly property color neonCyan: "#3ef2ff"
-  readonly property color neonHot: "#ff2bd6"
+  // The Neon skin (Skin.qml) has two signal colours, taken from the wallpaper
+  // and pushed to full neon: `neonInfo` (its most vivid colour) for anything
+  // informational, `neonLive` (the next vivid colour of a clearly different
+  // hue, else the opposite hue) for what is live or now. The hazard yellow is
+  // fixed, so "act on this" always reads the same. A grey wallpaper gets the
+  // original cyan and magenta. theme-sync runs the same rule for the terminal,
+  // prompt, window borders and btop.
+  readonly property var neonPairNow: neonPair([c1, c2, c3, c4, c5, c6])
+  readonly property color neonInfo: neonPairNow[0]
+  readonly property color neonLive: neonPairNow[1]
   readonly property color neonHazard: "#f7e94a"
   readonly property color neonInk: "#05060d"
+
+  // [info, live] for a list of colours (hex strings or colors).
+  function neonPair(list) {
+    const cs = (list ?? []).map(x => Qt.color(x)).filter(c => c.hsvSaturation >= 0.22 && c.hsvValue >= 0.18);
+    if (cs.length === 0)
+      return [Qt.color("#3ef2ff"), Qt.color("#ff2bd6")];
+    const score = c => c.hsvSaturation * (0.4 + c.hsvValue);
+    cs.sort((a, b) => score(b) - score(a));
+    const h1 = Math.max(0, cs[0].hsvHue);
+    const apart = c => {
+      const d = Math.abs(Math.max(0, c.hsvHue) - h1);
+      return Math.min(d, 1 - d) >= 0.15;
+    };
+    const second = cs.find(apart);
+    const h2 = second ? Math.max(0, second.hsvHue) : (h1 + 0.5) % 1;
+    return [root.neonize(h1), root.neonize(h2)];
+  }
+
+  // A hue at neon strength. Blues and violets are lifted a little in
+  // saturation's place, or they sink into the black.
+  function neonize(h) {
+    const deep = h > 0.55 && h < 0.8;
+    return Qt.hsva(h, deep ? 0.72 : 0.82, 1.0, 1.0);
+  }
 
   // ----------------------------------------------------------- the four roots
   readonly property color base: Skin.neon ? neonInk : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
 
-  readonly property color fg: Skin.neon ? "#d9f6ff" : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
+  readonly property color fg: Skin.neon ? Qt.tint("#eef2f5", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.14)) : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
 
-  readonly property color fgDim: Skin.neon ? "#8fb3c2" : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
+  readonly property color fgDim: Skin.neon ? Qt.tint("#8a99a3", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.22)) : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
 
   // Dark mode forces the accent bright enough to read on near-black; light mode
   // forces it dark enough to read on near-white. Same hue either way.
-  readonly property color accent: Skin.neon ? neonCyan : isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
+  readonly property color accent: Skin.neon ? neonInfo : isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
 
   // ---------------------------------------------------------- derived tones
   // All relative to the four above, so they follow the mode automatically.

@@ -191,7 +191,7 @@ Scope {
           dropDelay: 340
           opacity: status.panelOut ? 0 : 1
           neonEdge: "right"
-          neonColor: Theme.neonHot
+          neonColor: Theme.neonLive
           // Keep its place in the row while invisible, or the tray would
           // slide over into the gap.
           visible: true

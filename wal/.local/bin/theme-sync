@@ -93,16 +93,40 @@ GOOD, WARN, CRIT = "#8ad79a", "#f0c674", "#f0808f"
 # ------------------------------------------------------------------- skins
 # The shell's skin (~/.cache/skin, written by Quickshell's Skin.qml, which runs
 # `theme-sync skin` on every switch). Glass follows the wallpaper as above.
-# Neon doesn't: the terminals, the prompt, the window borders and btop take
-# its fixed cyberpunk palette, the same one the bar uses (Theme.qml). Cyan is
-# information, magenta is live/now, the hazard yellow is "act on this".
+# Neon follows it too, but pushed to neon: two signal colours, N_CYAN for
+# information (the wallpaper's most vivid colour) and N_HOT for live/now (the
+# next vivid colour of a clearly different hue, else the opposite hue), on
+# near-black. The hazard yellow is fixed. Same rule as Theme.qml's neonPair.
 try:
     SKIN = (HOME / ".cache/skin").read_text().strip()
 except OSError:
     SKIN = "glass"
 NEON = SKIN == "neon"
 N_INK, N_FG, N_DIM, N_RAISED, N_BORDER = "#05060d", "#d9f6ff", "#8fb3c2", "#10141f", "#1b2a38"
-N_CYAN, N_HOT, N_HAZARD, N_GOOD, N_CRIT = "#3ef2ff", "#ff2bd6", "#f7e94a", "#7dffb2", "#ff3d5a"
+N_HAZARD, N_GOOD, N_CRIT = "#f7e94a", "#7dffb2", "#ff3d5a"
+
+
+def neon_pair(colours):
+    def hsv(h):
+        return colorsys.rgb_to_hsv(*rgb(h))
+
+    def neonize(h):
+        deep = 0.55 < h < 0.8
+        return to_hex(colorsys.hsv_to_rgb(h, 0.72 if deep else 0.82, 1.0))
+
+    cs = [c for c in colours if hsv(c)[1] >= 0.22 and hsv(c)[2] >= 0.18]
+    if not cs:
+        return "#3ef2ff", "#ff2bd6"
+    cs.sort(key=lambda c: hsv(c)[1] * (0.4 + hsv(c)[2]), reverse=True)
+    h1 = hsv(cs[0])[0]
+    second = next((c for c in cs if min(abs(hsv(c)[0] - h1), 1 - abs(hsv(c)[0] - h1)) >= 0.15), None)
+    h2 = hsv(second)[0] if second else (h1 + 0.5) % 1
+    return neonize(h1), neonize(h2)
+
+
+N_CYAN, N_HOT = neon_pair(RAMP)
+N_FG = mix("#eef2f5", N_CYAN, 0.14)
+N_DIM = mix("#8a99a3", N_CYAN, 0.22)
 N_BLUE, N_VIOLET = "#3e8bff", "#9b6bff"
 
 
@@ -146,7 +170,9 @@ def terminal_palette():
 
 def neon_terminal_palette():
     # Every colour at full neon, still keeping its ANSI meaning.
-    normal = [N_CRIT, "#4dffa6", N_HAZARD, N_BLUE, N_HOT, N_CYAN]
+    # The ANSI colours stay fixed (red is red); the cursor and selection take
+    # the wallpaper's neon pair.
+    normal = [N_CRIT, "#4dffa6", N_HAZARD, N_BLUE, "#ff2bd6", "#3ef2ff"]
     bright = ["#ff6b81", "#8affc4", "#fff27a", "#6fa8ff", "#ff66e3", "#8af7ff"]
     ansi = [N_RAISED] + normal + ["#b8cfdb"] + ["#4b6370"] + bright + ["#f2fbff"]
     return {
@@ -236,7 +262,7 @@ def btop():
     if NEON:
         bg, fg, acc, on, dim, raised, border = N_INK, N_FG, N_CYAN, N_INK, N_DIM, N_RAISED, N_BORDER
         good, warn, crit = N_GOOD, N_HAZARD, N_CRIT
-        ramp = (N_CYAN, N_VIOLET, N_HOT)          # graphs run cyan into magenta
+        ramp = (N_CYAN, mix(N_CYAN, N_HOT, 0.5), N_HOT)   # graphs run info into live
     else:
         bg, fg, acc, on, dim, raised, border = BG, FG, ACCENT, ON_ACCENT, DIM, RAISED, BORDER
         good, warn, crit = GOOD, WARN, CRIT

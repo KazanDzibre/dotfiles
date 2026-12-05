@@ -22,7 +22,7 @@ Rectangle {
   // Neon skin: which edge carries the pill's neon line, and in what colour.
   // "bottom" is a faint hairline; "left"/"right" a solid 3px bar.
   property string neonEdge: "bottom"
-  property color neonColor: Theme.neonCyan
+  property color neonColor: Theme.neonInfo
 
   // Brighter on hover, pressed in a touch while clicked: the same feel on every
   // pill. The rim is the island's: a light line (dark in light mode) with a
@@ -95,7 +95,7 @@ Rectangle {
       visible: Skin.glitching
       cut: 8
       x: -3
-      stroke: Theme.neonHot
+      stroke: Theme.neonLive
       strokeWidth: 1.5
       anchors.fill: undefined
       width: parent.width
@@ -105,7 +105,7 @@ Rectangle {
       visible: Skin.glitching
       cut: 8
       x: 3
-      stroke: Theme.neonCyan
+      stroke: Theme.neonInfo
       strokeWidth: 1.5
       anchors.fill: undefined
       width: parent.width

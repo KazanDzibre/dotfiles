@@ -70,7 +70,7 @@ PanelWindow {
   // rather than Theme.fg (which is dark in light mode).
   readonly property color ink: "#f4efe2"
   readonly property color inkDim: Qt.rgba(0.96, 0.94, 0.89, 0.55)
-  readonly property color hot: Skin.neon ? Theme.neonHot : Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
+  readonly property color hot: Skin.neon ? Theme.neonLive : Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
   readonly property color good: "#8ad79a"
   readonly property int compactH: 28
   // The resting island's width, the same for the clock (every skin) and for
@@ -1686,14 +1686,14 @@ PanelWindow {
   readonly property real neonCutSize: shape.height > 60 ? 16 : 10
   readonly property color neonEdge: {
     if (mode === "music" || mode === "player" || mode === "peek")
-      return Theme.neonHot;
+      return Theme.neonLive;
     if (mode === "charging")
       return Theme.good;
     if (mode === "claudeWaiting")
       return Theme.neonHazard;
     if (mode === "alert" || mode === "alertCard")
       return alertColor;
-    return Theme.neonCyan;
+    return Theme.neonInfo;
   }
 
   Repeater {
@@ -6863,14 +6863,14 @@ PanelWindow {
         visible: Skin.neon
         cut: 7
         grow: 2
-        stroke: Qt.rgba(Theme.neonCyan.r, Theme.neonCyan.g, Theme.neonCyan.b, bub.hovered ? 0.45 : 0.2)
+        stroke: Qt.rgba(Theme.neonInfo.r, Theme.neonInfo.g, Theme.neonInfo.b, bub.hovered ? 0.45 : 0.2)
         strokeWidth: 1.5
       }
       CutShape {
         visible: Skin.neon
         cut: 7
         fill: "#000000"
-        stroke: Qt.rgba(Theme.neonCyan.r, Theme.neonCyan.g, Theme.neonCyan.b, 0.5)
+        stroke: Qt.rgba(Theme.neonInfo.r, Theme.neonInfo.g, Theme.neonInfo.b, 0.5)
       }
       scale: bub.on && !bub.absorbed ? (bubArea.pressed ? 0.88 : 1) : 0.3
 

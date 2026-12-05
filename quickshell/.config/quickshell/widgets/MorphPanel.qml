@@ -313,14 +313,14 @@ PanelWindow {
       visible: Skin.neon
       cut: Math.min(16, parent.height / 3)
       fill: Qt.rgba(0.012, 0.016, 0.035, 0.95)
-      stroke: Qt.rgba(Theme.neonCyan.r, Theme.neonCyan.g, Theme.neonCyan.b, 0.35)
+      stroke: Qt.rgba(Theme.neonInfo.r, Theme.neonInfo.g, Theme.neonInfo.b, 0.35)
     }
     Rectangle {
       visible: Skin.neon && root.progress > 0.05
       x: Math.min(16, parent.height / 3)
       width: parent.width - x
       height: 2
-      color: Theme.neonCyan
+      color: Theme.neonInfo
       opacity: Math.min(1, root.progress * 2)
     }
 

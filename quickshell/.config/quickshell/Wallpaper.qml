@@ -30,6 +30,64 @@ Singleton {
   readonly property string framesDir: home + "/.cache/quickshell/video-frames"
 
   property var files: []           // absolute source paths, sorted by name
+
+  // ------------------------------------------------------- skin categories
+  // Wallpapers that suit the Neon skin live in a `neon` folder inside the
+  // wallpaper folder. Glass shows every wallpaper, that folder's included;
+  // Neon shows only that folder (or everything, while it is still empty).
+  // The picker's N key moves the selected wallpaper in or out of it.
+  readonly property string neonFolder: folder + "/neon"
+  readonly property var neonFiles: files.filter(f => root.isNeon(f))
+  // What the picker deals out for the current skin.
+  readonly property var deck: Skin.neon && neonFiles.length > 0 ? neonFiles : files
+
+  function isNeon(path) {
+    return path.startsWith(root.neonFolder + "/");
+  }
+
+  // Into the neon folder, or back out of it. Never overwrites: a name that is
+  // already taken at the other end is left where it is. If it is the
+  // wallpaper on screen, waypaper's config (and the live video, if it is one)
+  // follow it to the new path.
+  function toggleNeon(path) {
+    if (path.length === 0 || mover.running)
+      return;
+    const dest = root.isNeon(path) ? root.folder : root.neonFolder;
+    mover.command = ["sh", "-c", root.moveScript, "sh", path, dest, root.configPath, root.home];
+    mover.moved = dest + "/" + root.baseName(path);
+    mover.from = path;
+    mover.running = true;
+  }
+
+  readonly property string moveScript: [
+    'SRC="$1"; DEST="$2"; CONF="$3"; HOME_DIR="$4"',
+    'mkdir -p "$DEST" || exit 1',
+    'NEW="$DEST/$(basename "$SRC")"',
+    '[ -e "$NEW" ] && exit 2',
+    'mv -n "$SRC" "$NEW" || exit 1',
+    // waypaper writes the path with ~ for home; match either form.
+    'TILDE_SRC="~${SRC#$HOME_DIR}"; TILDE_NEW="~${NEW#$HOME_DIR}"',
+    'if [ -f "$CONF" ]; then',
+    '  python3 - "$CONF" "$SRC" "$TILDE_SRC" "$NEW" "$TILDE_NEW" <<"PY"',
+    'import sys, re',
+    'conf, src, tsrc, new, tnew = sys.argv[1:]',
+    'text = open(conf).read()',
+    'out = re.sub(r"^(\\s*wallpaper\\s*=\\s*)(.+?)\\s*$", lambda m: m.group(1) + (tnew if m.group(2) == tsrc else new if m.group(2) == src else m.group(2)), text, count=1, flags=re.M)',
+    'if out != text: open(conf, "w").write(out)',
+    'PY',
+    'fi'
+  ].join("\n")
+
+  Process {
+    id: mover
+    property string moved: ""
+    property string from: ""
+    onExited: code => {
+      if (code === 0 && root.liveVideo === mover.from)
+        root.setLive(mover.moved);
+      root.rescan();
+    }
+  }
   property var thumbs: ({})        // source path -> path to load for display
   property var palettes: ({})      // source path -> [hex, ...] dark to light
   property string current: ""      // the one waypaper currently has applied
@@ -252,7 +310,7 @@ Singleton {
   // persist, so this is slow only the first time an image is seen.
   readonly property string scanScript: [
     'CACHE="$1"; DIR="$2"; FRAMES="$3"; mkdir -p "$CACHE" "$FRAMES"',
-    "find \"$DIR\" -maxdepth 1 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \\) | sort | while IFS= read -r f; do",
+    "find \"$DIR\" \"$DIR/neon\" -maxdepth 1 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \\) 2>/dev/null | sort | while IFS= read -r f; do",
     // A video is shown by its first frame, pulled out once.
     '  case "$f" in',
     '    *.[mM][pP]4|*.[wW][eE][bB][mM]|*.[mM][kK][vV]|*.[mM][oO][vV])',

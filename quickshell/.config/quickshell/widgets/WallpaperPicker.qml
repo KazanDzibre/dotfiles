@@ -56,8 +56,40 @@ PanelWindow {
   property real ty: 0
   property bool peeking: false
 
-  readonly property int count: Wallpaper.count
-  readonly property string selectedPath: count > 0 ? Wallpaper.files[Math.max(0, Math.min(count - 1, selected))] : ""
+  // The deck for the current skin: every wallpaper in Glass, the neon folder's
+  // in Neon (Wallpaper.qml).
+  readonly property var deckFiles: Wallpaper.deck
+  readonly property int count: deckFiles.length
+  readonly property string selectedPath: count > 0 ? deckFiles[Math.max(0, Math.min(count - 1, selected))] : ""
+
+  // Neon: the selected wallpaper's own pair of neon colours, so browsing
+  // previews the scheme it would give the desktop.
+  readonly property var selPair: Theme.neonPair(selPalette)
+  property color selInfo: selPair[0]
+  property color selLive: selPair[1]
+  Behavior on selInfo {
+    ColorAnimation {
+      duration: 500
+    }
+  }
+  Behavior on selLive {
+    ColorAnimation {
+      duration: 500
+    }
+  }
+  function alpha(c, a) {
+    return Qt.rgba(c.r, c.g, c.b, a);
+  }
+
+  // Moving a wallpaper in or out of the neon folder changes the deck; stay on
+  // the same picture if it is still in it, else on the same place.
+  property string lastPath: ""
+  onSelectedPathChanged: if (selectedPath.length > 0)
+    lastPath = selectedPath
+  onDeckFilesChanged: {
+    const i = deckFiles.indexOf(lastPath);
+    root.selected = i >= 0 ? i : Math.max(0, Math.min(root.selected, deckFiles.length - 1));
+  }
   readonly property var selPalette: Wallpaper.paletteFor(selectedPath)
 
   // What the theme would turn into; tints the border and glow as you browse.
@@ -75,8 +107,9 @@ PanelWindow {
   function open() {
     root.primed = true;
     Wallpaper.rescan();
-    if (Wallpaper.currentIndex >= 0)
-      root.selected = Wallpaper.currentIndex;
+    const i = root.deckFiles.indexOf(Wallpaper.currentSource);
+    if (i >= 0)
+      root.selected = i;
     root.endHover();
     root.opened = true;
   }
@@ -215,7 +248,7 @@ PanelWindow {
       ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
       for (let y = 0; y < height; y += 3)
         ctx.fillRect(0, y, width, 1);
-      ctx.fillStyle = "rgba(62, 242, 255, 0.045)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
       for (let x = 0; x < width; x += 48)
         ctx.fillRect(x, 0, 1, height);
       for (let y = 0; y < height; y += 48)
@@ -312,6 +345,9 @@ PanelWindow {
       case Qt.Key_Escape:
         root.close();
         break;
+      case Qt.Key_N:
+        Wallpaper.toggleNeon(root.selectedPath);
+        break;
       default:
         return;
       }
@@ -328,7 +364,7 @@ PanelWindow {
       anchors.verticalCenterOffset: -12
 
       Repeater {
-        model: Wallpaper.files
+        model: root.deckFiles
 
         delegate: Item {
           id: card
@@ -349,6 +385,10 @@ PanelWindow {
           readonly property bool isFront: d === 0
           readonly property bool isCurrent: modelData === Wallpaper.currentSource
           readonly property bool tilting: isFront && root.hovering
+          // Neon: this wallpaper's own neon pair (the front card's animates).
+          readonly property var pair: Skin.neon ? Theme.neonPair(Wallpaper.paletteFor(modelData)) : [Theme.neonInfo, Theme.neonLive]
+          readonly property color info: isFront ? root.selInfo : pair[0]
+          readonly property color live: isFront ? root.selLive : pair[1]
 
           // Once a card has been near the front its thumbnail stays loaded.
           property bool everNear: false
@@ -439,19 +479,19 @@ PanelWindow {
                 y2: root.cardH
                 GradientStop {
                   position: 0
-                  color: Skin.neon ? (card.isFront ? Theme.neonCyan : Qt.rgba(0.24, 0.95, 1, 0.22)) : card.isFront ? Qt.rgba(1, 1, 1, 0.75) : Qt.rgba(1, 1, 1, 0.16)
+                  color: Skin.neon ? (card.isFront ? card.info : root.alpha(card.info, 0.22)) : card.isFront ? Qt.rgba(1, 1, 1, 0.75) : Qt.rgba(1, 1, 1, 0.16)
                 }
                 GradientStop {
                   position: 0.4
-                  color: Skin.neon ? (card.isFront ? Qt.rgba(0.24, 0.95, 1, 0.55) : Qt.rgba(0.24, 0.95, 1, 0.14)) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.85) : Qt.rgba(1, 1, 1, 0.16)
+                  color: Skin.neon ? root.alpha(card.info, card.isFront ? 0.55 : 0.14) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.85) : Qt.rgba(1, 1, 1, 0.16)
                 }
                 GradientStop {
                   position: 0.72
-                  color: Skin.neon ? (card.isFront ? Qt.rgba(1, 0.17, 0.84, 0.5) : Qt.rgba(1, 0.17, 0.84, 0.14)) : Qt.rgba(1, 1, 1, card.isFront ? 0.12 : 0.16)
+                  color: Skin.neon ? root.alpha(card.live, card.isFront ? 0.5 : 0.14) : Qt.rgba(1, 1, 1, card.isFront ? 0.12 : 0.16)
                 }
                 GradientStop {
                   position: 1
-                  color: Skin.neon ? (card.isFront ? Theme.neonHot : Qt.rgba(1, 0.17, 0.84, 0.22)) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.7) : Qt.rgba(1, 1, 1, 0.16)
+                  color: Skin.neon ? (card.isFront ? card.live : root.alpha(card.live, 0.22)) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.7) : Qt.rgba(1, 1, 1, 0.16)
                 }
               }
               PathPolyline {
@@ -470,7 +510,7 @@ PanelWindow {
             shadowBlur: 1.0
             shadowScale: card.isFront ? 1.0 : 0.94
             shadowVerticalOffset: Skin.neon ? 0 : card.isFront ? 22 : 8
-            shadowColor: card.isFront ? (Skin.neon ? Qt.rgba(1, 0.17, 0.84, 0.55) : Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.5)) : Qt.rgba(0, 0, 0, 0.35)
+            shadowColor: card.isFront ? (Skin.neon ? root.alpha(card.live, 0.55) : Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.5)) : Qt.rgba(0, 0, 0, 0.35)
             autoPaddingEnabled: true
           }
 
@@ -681,13 +721,13 @@ PanelWindow {
             height: 18
             color: "#000000"
             border.width: 1
-            border.color: Theme.neonHot
+            border.color: card.live
 
             Text {
               id: liveText
               anchors.centerIn: parent
               text: "● LIVE"
-              color: Theme.neonHot
+              color: card.live
               font.family: Theme.monoFamily
               font.pixelSize: 10
               font.letterSpacing: 1.5
@@ -755,7 +795,7 @@ PanelWindow {
           radius: Skin.neon ? 0 : 7
           opacity: 0
           border.width: Skin.neon ? 1 : 1.5
-          border.color: Skin.neon ? Qt.rgba(0.24, 0.95, 1, 0.35) : Qt.rgba(1, 1, 1, 0.22)
+          border.color: Skin.neon ? root.alpha(root.selInfo, 0.35) : Qt.rgba(1, 1, 1, 0.22)
 
           // Neon: each swatch carries its hex code.
           Text {
@@ -843,6 +883,18 @@ PanelWindow {
       }
     }
 
+    // Glass: whether the front card is in the Neon skin's set, and the key.
+    Text {
+      visible: !Skin.neon && root.count > 0 && root.opened
+      anchors.horizontalCenter: deck.horizontalCenter
+      anchors.top: deck.bottom
+      anchors.topMargin: 66
+      text: Wallpaper.isNeon(root.selectedPath) ? "In the Neon set  ·  N removes it" : "N adds it to the Neon set"
+      color: Wallpaper.isNeon(root.selectedPath) ? Theme.accent : Theme.fgDim
+      font.family: Theme.textFamily
+      font.pixelSize: Theme.smallSize
+    }
+
     // ------------------------------------------------------------ neon HUD
     // Corner brackets that lock onto the front card each time it changes.
     Item {
@@ -890,13 +942,13 @@ PanelWindow {
             x: parent.modelData[2] > 0 ? 0 : 20
             width: 2
             height: 22
-            color: Theme.neonCyan
+            color: root.selInfo
           }
           Rectangle {
             y: parent.modelData[3] > 0 ? 0 : 20
             width: 22
             height: 2
-            color: Theme.neonCyan
+            color: root.selInfo
           }
         }
       }
@@ -934,7 +986,7 @@ PanelWindow {
       }
       Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: "WALLPAPER // SELECT"
+        text: Wallpaper.neonFiles.length === 0 ? "NEON SET EMPTY // SHOWING ALL" : "WALLPAPER // NEON SET"
         color: Theme.neonHazard
         font.family: Theme.monoFamily
         font.pixelSize: 12
@@ -943,7 +995,7 @@ PanelWindow {
       Text {
         anchors.verticalCenter: parent.verticalCenter
         text: String(root.selected + 1).padStart(2, "0") + " / " + String(root.count).padStart(2, "0")
-        color: Theme.neonCyan
+        color: root.selInfo
         font.family: Theme.monoFamily
         font.pixelSize: 12
         font.letterSpacing: 2
@@ -968,14 +1020,14 @@ PanelWindow {
       Text {
         x: -2
         text: parent.name
-        color: Theme.neonHot
+        color: root.selLive
         opacity: 0.8
         font: nameText.font
       }
       Text {
         x: 2
         text: parent.name
-        color: Theme.neonCyan
+        color: root.selInfo
         opacity: 0.8
         font: nameText.font
       }
@@ -996,7 +1048,7 @@ PanelWindow {
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
       anchors.bottomMargin: 48
-      text: "←→ BROWSE  ·  ↵ APPLY  ·  ESC CLOSE"
+      text: "←→ BROWSE  ·  ↵ APPLY  ·  N " + (Wallpaper.isNeon(root.selectedPath) ? "REMOVE FROM" : "ADD TO") + " NEON SET  ·  ESC CLOSE"
       color: Theme.fgDim
       font.family: Theme.monoFamily
       font.pixelSize: 11
