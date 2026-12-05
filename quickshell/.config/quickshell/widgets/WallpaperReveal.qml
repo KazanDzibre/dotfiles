@@ -184,20 +184,6 @@ Scope {
         visible: false
         layer.enabled: true
 
-        Repeater {
-          model: Skin.neon ? win.thresholds.length : 0
-
-          delegate: Rectangle {
-            required property int index
-            x: (index % win.cols) * win.width / win.cols
-            y: Math.floor(index / win.cols) * win.height / win.rows
-            width: Math.ceil(win.width / win.cols) + 1
-            height: Math.ceil(win.height / win.rows) + 1
-            color: "white"
-            visible: win.progress >= win.thresholds[index]
-          }
-        }
-
         Rectangle {
           visible: !Skin.neon
           anchors.centerIn: parent
@@ -210,6 +196,7 @@ Scope {
 
       MultiEffect {
         id: revealed
+        visible: !Skin.neon
         x: image.x
         y: image.y
         width: image.width
@@ -219,6 +206,23 @@ Scope {
         maskSource: circle
         maskThresholdMin: 0.5
         maskSpreadAtMin: Skin.neon ? 0 : 0.25
+      }
+
+      // Neon: each block is its own piece of the new image (a mask whose
+      // pieces switch on one by one doesn't redraw, so no mask here).
+      Repeater {
+        model: Skin.neon ? win.thresholds.length : 0
+
+        delegate: ShaderEffectSource {
+          required property int index
+          x: (index % win.cols) * win.width / win.cols
+          y: Math.floor(index / win.cols) * win.height / win.rows
+          width: Math.ceil(win.width / win.cols) + 1
+          height: Math.ceil(win.height / win.rows) + 1
+          sourceItem: image
+          sourceRect: Qt.rect(x - image.x, y - image.y, width, height)
+          visible: win.progress >= win.thresholds[index]
+        }
       }
 
       // Neon: each block flashes as it lands — a neon outline and a faint
