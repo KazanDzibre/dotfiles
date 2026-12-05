@@ -1940,10 +1940,21 @@ PanelWindow {
         anchors.fill: parent
         radius: shape.radius
         color: "transparent"
-        border.width: 1.5
+        border.width: root.neonCut ? 0 : 1.5
         border.color: Qt.rgba(1, 1, 1, 0.85)
         visible: false
         layer.enabled: true
+
+        // Neon: the light follows the cut outline and runs in the palette's
+        // two neon colours, starting in the info one and arriving in the
+        // live one as it goes round.
+        CutShape {
+          visible: root.neonCut
+          cut: root.neonCutSize
+          strokeWidth: 2
+          readonly property real t: Math.max(0, pointerLight.sweepT)
+          stroke: Qt.rgba(Theme.neonInfo.r + (Theme.neonLive.r - Theme.neonInfo.r) * t, Theme.neonInfo.g + (Theme.neonLive.g - Theme.neonInfo.g) * t, Theme.neonInfo.b + (Theme.neonLive.b - Theme.neonInfo.b) * t, 1)
+        }
       }
 
       Item {
