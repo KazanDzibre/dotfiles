@@ -65,12 +65,17 @@ PanelWindow {
     anchors.top: parent.top
     anchors.bottom: parent.bottom
 
-    radius: 16
-    color: Theme.island
-    border.width: 1
+    radius: Skin.neon ? 0 : 16
+    color: Skin.neon ? "transparent" : Theme.island
+    border.width: Skin.neon ? 0 : 1
     border.color: Theme.border
 
+    NeonSurface {
+      cut: 18
+    }
+
     GlassSheen {
+      visible: !Skin.neon
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
     }

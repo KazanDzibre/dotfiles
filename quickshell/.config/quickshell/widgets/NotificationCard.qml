@@ -20,13 +20,19 @@ Rectangle {
   implicitHeight: layout.implicitHeight + 20
   height: implicitHeight
 
-  radius: standalone ? 14 : 9
-  color: standalone ? Theme.island : hover.containsMouse ? Theme.hover : "transparent"
-  border.width: standalone ? 1 : 0
+  radius: Skin.neon ? 0 : standalone ? 14 : 9
+  color: standalone ? (Skin.neon ? "transparent" : Theme.island) : hover.containsMouse ? Theme.hover : "transparent"
+  border.width: standalone && !Skin.neon ? 1 : 0
   border.color: Theme.border
 
+  NeonSurface {
+    visible: Skin.neon && root.standalone
+    cut: 10
+    topLine: false
+  }
+
   GlassSheen {
-    visible: root.standalone
+    visible: root.standalone && !Skin.neon
     radius: root.radius
     reach: Math.min(0.55, 50 / Math.max(1, root.height))
   }

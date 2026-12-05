@@ -105,12 +105,15 @@ PanelWindow {
     y: Theme.barHeight + 2
     width: 336
     height: 236
-    radius: 20
-    color: Theme.island
-    border.width: 1
+    radius: Skin.neon ? 0 : 20
+    color: Skin.neon ? "transparent" : Theme.island
+    border.width: Skin.neon ? 0 : 1
     border.color: Theme.border
 
+    NeonSurface {}
+
     GlassSheen {
+      visible: !Skin.neon
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
     }
@@ -180,7 +183,7 @@ PanelWindow {
       y: 10
       width: 316
       height: 190
-      radius: 13
+      radius: Skin.neon ? 2 : 13
       color: Theme.raised
 
       readonly property real factor: root.screen ? width / root.screen.width : 0.25
@@ -207,8 +210,10 @@ PanelWindow {
           y: info && info.at ? (info.at[1] - root.screen.y) * shot.factor : 0
           width: info && info.size ? info.size[0] * shot.factor : shot.width
           height: info && info.size ? info.size[1] * shot.factor : shot.height
-          radius: 4
+          radius: Skin.neon ? 1 : 4
           color: Theme.base
+          border.width: Skin.neon ? 1 : 0
+          border.color: Qt.rgba(Theme.neonInfo.r, Theme.neonInfo.g, Theme.neonInfo.b, 0.6)
 
           // Stands in until the capture lands, or if it can't be captured.
           IconImage {
@@ -245,18 +250,24 @@ PanelWindow {
 
       Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: root.workspace ? "Workspace " + WorkspaceNumbers.label(root.workspace.id) : ""
-        font.family: Theme.textFamily
+        // Neon reads like the bar's tabs: WS 02.
+        text: !root.workspace ? "" : Skin.neon ? "WS " + String(WorkspaceNumbers.label(root.workspace.id)).padStart(2, "0") : "Workspace " + WorkspaceNumbers.label(root.workspace.id)
+        font.family: Skin.neon ? Theme.monoFamily : Theme.textFamily
         font.features: Theme.tabular
         font.pixelSize: Theme.fontSize
-        color: Theme.fg
+        font.letterSpacing: Skin.neon ? 2 : 0
+        color: Skin.neon ? Theme.neonInfo : Theme.fg
       }
 
       Text {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        text: root.windows.length === 0 ? "Empty" : root.windows.length === 1 ? "1 window" : root.windows.length + " windows"
-        font.family: Theme.textFamily
+        text: {
+          const t = root.windows.length === 0 ? "Empty" : root.windows.length === 1 ? "1 window" : root.windows.length + " windows";
+          return Skin.neon ? t.toUpperCase() : t;
+        }
+        font.family: Skin.neon ? Theme.monoFamily : Theme.textFamily
+        font.letterSpacing: Skin.neon ? 1.5 : 0
         font.features: Theme.tabular
         font.pixelSize: Theme.smallSize + 1
         color: Theme.fgDim
