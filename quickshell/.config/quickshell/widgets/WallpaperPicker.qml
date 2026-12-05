@@ -16,6 +16,11 @@
 // The slanted shape is one parallelogram used three ways: the border (a Shape),
 // the image mask (a shared, hidden Shape the MultiEffects sample) and the
 // highlights drawn over the image.
+//
+// In the Neon skin (Skin.qml) the same deck wears the bar's look: the cards'
+// top-left and bottom-right corners are cut, the rim runs cyan into magenta,
+// the backdrop is dark with scanlines, corner brackets lock onto the front
+// card, and a readout names it, counts the deck and lists its palette in hex.
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -109,8 +114,21 @@ PanelWindow {
   function poly(i) {
     const w = cardW, h = cardH, s = slant;
     const dx = i / Math.cos(Math.atan(s / h));
-    return [Qt.point(s * (1 - i / h) + dx, i), Qt.point(w - s * i / h - dx, i), Qt.point(w - s * (h - i) / h - dx, h - i), Qt.point(s * i / h + dx, h - i), Qt.point(s * (1 - i / h) + dx, i)];
+    const p0 = Qt.point(s * (1 - i / h) + dx, i), p1 = Qt.point(w - s * i / h - dx, i);
+    const p2 = Qt.point(w - s * (h - i) / h - dx, h - i), p3 = Qt.point(s * i / h + dx, h - i);
+    if (!Skin.neon)
+      return [p0, p1, p2, p3, p0];
+    // Neon: cut the top-left and bottom-right corners, `c` along each edge.
+    const c = neonCut - i * 0.4;
+    function toward(a, b) {
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      return Qt.point(a.x + (b.x - a.x) * c / len, a.y + (b.y - a.y) * c / len);
+    }
+    const a = toward(p0, p1), b = toward(p0, p3), d = toward(p2, p1), e = toward(p2, p3);
+    return [a, p1, d, e, p3, b, a];
   }
+
+  readonly property real neonCut: 30
 
   readonly property var outerPoly: poly(0)
   readonly property var innerPoly: poly(rimWidth)
@@ -171,12 +189,37 @@ PanelWindow {
   // softened. Hyprland's blur is what does the softening.
   Rectangle {
     anchors.fill: parent
-    color: Qt.rgba(0.012, 0.02, 0.035, 0.22)
+    color: Skin.neon ? Qt.rgba(0.01, 0.012, 0.03, 0.62) : Qt.rgba(0.012, 0.02, 0.035, 0.22)
 
     MouseArea {
       anchors.fill: parent
       onClicked: root.close()
       onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
+    }
+  }
+
+  // Neon: scanlines and a faint grid over the scrim. Painted once per size,
+  // so it costs nothing while the deck moves.
+  Canvas {
+    anchors.fill: parent
+    visible: Skin.neon && root.visible
+    enabled: false
+    opacity: stage.opacity
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+    onVisibleChanged: if (visible)
+      requestPaint()
+    onPaint: {
+      const ctx = getContext("2d");
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+      for (let y = 0; y < height; y += 3)
+        ctx.fillRect(0, y, width, 1);
+      ctx.fillStyle = "rgba(62, 242, 255, 0.045)";
+      for (let x = 0; x < width; x += 48)
+        ctx.fillRect(x, 0, 1, height);
+      for (let y = 0; y < height; y += 48)
+        ctx.fillRect(0, y, width, 1);
     }
   }
 
@@ -396,19 +439,19 @@ PanelWindow {
                 y2: root.cardH
                 GradientStop {
                   position: 0
-                  color: card.isFront ? Qt.rgba(1, 1, 1, 0.75) : Qt.rgba(1, 1, 1, 0.16)
+                  color: Skin.neon ? (card.isFront ? Theme.neonCyan : Qt.rgba(0.24, 0.95, 1, 0.22)) : card.isFront ? Qt.rgba(1, 1, 1, 0.75) : Qt.rgba(1, 1, 1, 0.16)
                 }
                 GradientStop {
                   position: 0.4
-                  color: card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.85) : Qt.rgba(1, 1, 1, 0.16)
+                  color: Skin.neon ? (card.isFront ? Qt.rgba(0.24, 0.95, 1, 0.55) : Qt.rgba(0.24, 0.95, 1, 0.14)) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.85) : Qt.rgba(1, 1, 1, 0.16)
                 }
                 GradientStop {
                   position: 0.72
-                  color: Qt.rgba(1, 1, 1, card.isFront ? 0.12 : 0.16)
+                  color: Skin.neon ? (card.isFront ? Qt.rgba(1, 0.17, 0.84, 0.5) : Qt.rgba(1, 0.17, 0.84, 0.14)) : Qt.rgba(1, 1, 1, card.isFront ? 0.12 : 0.16)
                 }
                 GradientStop {
                   position: 1
-                  color: card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.7) : Qt.rgba(1, 1, 1, 0.16)
+                  color: Skin.neon ? (card.isFront ? Theme.neonHot : Qt.rgba(1, 0.17, 0.84, 0.22)) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.7) : Qt.rgba(1, 1, 1, 0.16)
                 }
               }
               PathPolyline {
@@ -426,8 +469,8 @@ PanelWindow {
             blurMax: 64
             shadowBlur: 1.0
             shadowScale: card.isFront ? 1.0 : 0.94
-            shadowVerticalOffset: card.isFront ? 22 : 8
-            shadowColor: card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.5) : Qt.rgba(0, 0, 0, 0.35)
+            shadowVerticalOffset: Skin.neon ? 0 : card.isFront ? 22 : 8
+            shadowColor: card.isFront ? (Skin.neon ? Qt.rgba(1, 0.17, 0.84, 0.55) : Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.5)) : Qt.rgba(0, 0, 0, 0.35)
             autoPaddingEnabled: true
           }
 
@@ -629,7 +672,29 @@ PanelWindow {
 
           // Marks whichever wallpaper is actually on the desktop.
           Rectangle {
-            visible: card.isCurrent
+            visible: card.isCurrent && Skin.neon
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.rightMargin: 70
+            anchors.bottomMargin: 14
+            width: liveText.implicitWidth + 14
+            height: 18
+            color: "#000000"
+            border.width: 1
+            border.color: Theme.neonHot
+
+            Text {
+              id: liveText
+              anchors.centerIn: parent
+              text: "● LIVE"
+              color: Theme.neonHot
+              font.family: Theme.monoFamily
+              font.pixelSize: 10
+              font.letterSpacing: 1.5
+            }
+          }
+          Rectangle {
+            visible: card.isCurrent && !Skin.neon
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.rightMargin: 76
@@ -671,8 +736,8 @@ PanelWindow {
     Row {
       anchors.horizontalCenter: deck.horizontalCenter
       anchors.top: deck.bottom
-      anchors.topMargin: 28
-      spacing: 10
+      anchors.topMargin: Skin.neon ? 64 : 28
+      spacing: Skin.neon ? 22 : 10
 
       Repeater {
         model: 5
@@ -685,12 +750,23 @@ PanelWindow {
           property real drop: -16
           property real grow: 0.4
 
-          width: 14
-          height: 14
-          radius: 7
+          width: Skin.neon ? 22 : 14
+          height: Skin.neon ? 12 : 14
+          radius: Skin.neon ? 0 : 7
           opacity: 0
-          border.width: 1.5
-          border.color: Qt.rgba(1, 1, 1, 0.22)
+          border.width: Skin.neon ? 1 : 1.5
+          border.color: Skin.neon ? Qt.rgba(0.24, 0.95, 1, 0.35) : Qt.rgba(1, 1, 1, 0.22)
+
+          // Neon: each swatch carries its hex code.
+          Text {
+            visible: Skin.neon
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height + 6
+            text: dot.color.toString().toUpperCase().slice(1)
+            color: Theme.fgDim
+            font.family: Theme.monoFamily
+            font.pixelSize: 9
+          }
 
           scale: grow * (dotHover.containsMouse ? 1.35 : 1)
           transform: Translate {
@@ -765,6 +841,166 @@ PanelWindow {
           }
         }
       }
+    }
+
+    // ------------------------------------------------------------ neon HUD
+    // Corner brackets that lock onto the front card each time it changes.
+    Item {
+      id: brackets
+      visible: Skin.neon && root.count > 0
+      anchors.centerIn: deck
+      anchors.verticalCenterOffset: deck.anchors.verticalCenterOffset
+      width: root.cardW + 56
+      height: root.cardH + 40
+
+      property real snap: 1
+      scale: snap
+      SequentialAnimation {
+        id: lockOn
+        NumberAnimation {
+          target: brackets
+          property: "snap"
+          to: 1.08
+          duration: 0
+        }
+        NumberAnimation {
+          target: brackets
+          property: "snap"
+          to: 1
+          duration: 420
+          easing.type: Easing.OutExpo
+        }
+      }
+      Connections {
+        target: root
+        function onSelectedChanged() {
+          lockOn.restart();
+        }
+      }
+
+      Repeater {
+        model: [[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]]
+        delegate: Item {
+          required property var modelData
+          x: modelData[0] * (brackets.width - 22)
+          y: modelData[1] * (brackets.height - 22)
+          width: 22
+          height: 22
+          Rectangle {
+            x: parent.modelData[2] > 0 ? 0 : 20
+            width: 2
+            height: 22
+            color: Theme.neonCyan
+          }
+          Rectangle {
+            y: parent.modelData[3] > 0 ? 0 : 20
+            width: 22
+            height: 2
+            color: Theme.neonCyan
+          }
+        }
+      }
+    }
+
+    // Above the deck: what this is and where you are in it.
+    Row {
+      visible: Skin.neon && root.count > 0
+      anchors.horizontalCenter: deck.horizontalCenter
+      anchors.bottom: deck.top
+      anchors.bottomMargin: 46
+      spacing: 14
+
+      Rectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        width: 34
+        height: 10
+        color: Theme.neonHazard
+        // Hazard stripes: black bars across the yellow.
+        Row {
+          anchors.fill: parent
+          spacing: 4
+          clip: true
+          Repeater {
+            model: 6
+            Rectangle {
+              y: -4
+              width: 3
+              height: 18
+              rotation: 35
+              color: "#05060d"
+            }
+          }
+        }
+      }
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "WALLPAPER // SELECT"
+        color: Theme.neonHazard
+        font.family: Theme.monoFamily
+        font.pixelSize: 12
+        font.letterSpacing: 3
+      }
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: String(root.selected + 1).padStart(2, "0") + " / " + String(root.count).padStart(2, "0")
+        color: Theme.neonCyan
+        font.family: Theme.monoFamily
+        font.pixelSize: 12
+        font.letterSpacing: 2
+      }
+    }
+
+    // Below the deck: the file's name, in the bar's glitch type.
+    Item {
+      visible: Skin.neon && root.count > 0
+      anchors.horizontalCenter: deck.horizontalCenter
+      anchors.top: deck.bottom
+      anchors.topMargin: 26
+      width: nameText.implicitWidth
+      height: nameText.implicitHeight
+
+      readonly property string name: {
+        const base = root.selectedPath.split("/").pop() ?? "";
+        // Drop the extension and any resolution tag ("-1920x1080").
+        return base.replace(/\.[^.]+$/, "").replace(/[-_. ]*\d{3,5}x\d{3,5}/i, "").replace(/[-_.]+/g, " ").trim().toUpperCase();
+      }
+
+      Text {
+        x: -2
+        text: parent.name
+        color: Theme.neonHot
+        opacity: 0.8
+        font: nameText.font
+      }
+      Text {
+        x: 2
+        text: parent.name
+        color: Theme.neonCyan
+        opacity: 0.8
+        font: nameText.font
+      }
+      Text {
+        id: nameText
+        text: parent.name
+        color: Theme.fg
+        font.family: Theme.textFamily
+        font.pixelSize: 22
+        font.weight: Font.Bold
+        font.letterSpacing: 2
+      }
+    }
+
+    // Keys, at the bottom of the screen.
+    Text {
+      visible: Skin.neon && root.count > 0
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: 48
+      text: "←→ BROWSE  ·  ↵ APPLY  ·  ESC CLOSE"
+      color: Theme.fgDim
+      font.family: Theme.monoFamily
+      font.pixelSize: 11
+      font.letterSpacing: 2
     }
 
     // Shown only until the first scan lands.
