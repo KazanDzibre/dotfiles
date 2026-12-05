@@ -655,10 +655,120 @@ def mpv():
     write(CACHE / "mpv.conf", f"# theme-sync: uosc colours for the current wallpaper\nscript-opts-append=uosc-color={colours}\n")
 
 
+def zed():
+    # Zed: a "Neon" theme generated from the same neon pair, in
+    # ~/.config/zed/themes (Zed loads that folder and reloads on change; the
+    # file is gitignored, it's per-wallpaper). Switching skin points Zed's
+    # dark theme at it, or back at whatever it was before (kept in
+    # ~/.cache/zed-glass-theme), by editing that one line of settings.json.
+    zdir = CONFIG / "zed"
+    settings = zdir / "settings.json"
+    if not settings.exists():
+        return
+    info, live = N_CYAN, N_HOT
+    bg, panel, raised, line = "#05060d", "#080a14", "#0e1220", "#1b2236"
+    fg, dim, faint = N_FG, N_DIM, "#4f5d68"
+
+    def a(h, alpha):
+        return h + f"{round(alpha * 255):02x}"
+
+    def tone(h, t):
+        return mix(h, "#ffffff", t)
+
+    def syn(color, italic=False, bold=False):
+        d = {"color": color}
+        if italic:
+            d["font_style"] = "italic"
+        if bold:
+            d["font_weight"] = 700
+        return d
+
+    ansi = TERM["ansi"] if NEON else neon_terminal_palette()["ansi"]
+    names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
+    style = {
+        "background": bg, "surface.background": panel, "elevated_surface.background": raised,
+        "border": line, "border.variant": "#121729", "border.focused": info, "border.selected": info,
+        "border.transparent": "#00000000", "border.disabled": "#121729",
+        "text": fg, "text.muted": dim, "text.placeholder": faint, "text.disabled": faint, "text.accent": info,
+        "icon": fg, "icon.muted": dim, "icon.disabled": faint, "icon.placeholder": faint, "icon.accent": info,
+        "element.background": raised, "element.hover": a(info, 0.10), "element.active": a(info, 0.18),
+        "element.selected": a(info, 0.16), "element.disabled": panel,
+        "ghost_element.background": "#00000000", "ghost_element.hover": a(info, 0.10),
+        "ghost_element.active": a(info, 0.18), "ghost_element.selected": a(info, 0.16),
+        "drop_target.background": a(live, 0.18), "link_text.hover": info,
+        "status_bar.background": bg, "title_bar.background": bg, "title_bar.inactive_background": bg,
+        "toolbar.background": bg, "tab_bar.background": panel, "tab.inactive_background": panel,
+        "tab.active_background": bg, "panel.background": panel, "panel.focused_border": info,
+        "pane.focused_border": info, "pane_group.border": line,
+        "scrollbar.thumb.background": a(info, 0.22), "scrollbar.thumb.hover_background": a(info, 0.4),
+        "scrollbar.thumb.border": "#00000000", "scrollbar.track.background": "#00000000",
+        "scrollbar.track.border": "#00000000",
+        "search.match_background": a(info, 0.28),
+        "editor.background": bg, "editor.foreground": fg, "editor.gutter.background": bg,
+        "editor.subheader.background": panel, "editor.active_line.background": a(info, 0.06),
+        "editor.highlighted_line.background": a(info, 0.08), "editor.line_number": faint,
+        "editor.active_line_number": info, "editor.invisible": "#2a3346", "editor.wrap_guide": "#121729",
+        "editor.active_wrap_guide": line, "editor.indent_guide": "#141a2c", "editor.indent_guide_active": a(info, 0.35),
+        "editor.document_highlight.read_background": a(info, 0.14),
+        "editor.document_highlight.write_background": a(live, 0.16),
+        "terminal.background": bg, "terminal.foreground": fg, "terminal.bright_foreground": "#ffffff",
+        "terminal.dim_foreground": dim, "terminal.ansi.background": bg,
+        "created": N_GOOD, "modified": info, "deleted": N_CRIT, "conflict": N_HAZARD,
+        "error": N_CRIT, "warning": N_HAZARD, "info": info, "hint": dim, "success": N_GOOD,
+        "renamed": info, "ignored": faint, "hidden": faint, "unreachable": faint, "predictive": faint,
+        "accents": [info, live, N_HAZARD],
+        "players": [{"cursor": live, "background": live, "selection": a(live, 0.24)},
+                    {"cursor": info, "background": info, "selection": a(info, 0.22)}],
+        "syntax": {
+            "comment": syn(faint, italic=True), "comment.doc": syn(dim, italic=True),
+            "keyword": syn(live, bold=True), "operator": syn(tone(live, 0.25)),
+            "function": syn(info), "function.method": syn(info), "constructor": syn(tone(info, 0.35)),
+            "type": syn(tone(info, 0.45)), "type.builtin": syn(tone(info, 0.45)),
+            "string": syn(N_HAZARD), "string.escape": syn(tone(live, 0.3)), "string.regex": syn(tone(live, 0.3)),
+            "number": syn(tone(live, 0.35)), "boolean": syn(tone(live, 0.35)), "constant": syn(tone(live, 0.35)),
+            "variable": syn(fg), "variable.special": syn(tone(live, 0.2), italic=True),
+            "property": syn(mix(fg, info, 0.35)), "attribute": syn(tone(info, 0.3)),
+            "punctuation": syn(dim), "punctuation.bracket": syn(dim), "punctuation.delimiter": syn(dim),
+            "punctuation.special": syn(live), "tag": syn(live), "label": syn(info),
+            "title": syn(info, bold=True), "emphasis": syn(live, italic=True),
+            "emphasis.strong": syn(live, bold=True), "link_uri": syn(info), "link_text": syn(tone(info, 0.3)),
+            "embedded": syn(fg), "preproc": syn(live), "enum": syn(tone(info, 0.45)), "namespace": syn(tone(info, 0.45)),
+        },
+    }
+    for i, n in enumerate(names):
+        style[f"terminal.ansi.{n}"] = ansi[i]
+        style[f"terminal.ansi.bright_{n}"] = ansi[i + 8]
+        style[f"terminal.ansi.dim_{n}"] = mix(ansi[i], bg, 0.35)
+    for k in ("created", "modified", "deleted", "conflict", "error", "warning", "info", "hint", "success"):
+        style[f"{k}.background"] = a(style[k], 0.12)
+        style[f"{k}.border"] = a(style[k], 0.4)
+    theme = {"$schema": "https://zed.dev/schema/themes/v0.2.0.json", "name": "Neon", "author": "theme-sync",
+             "themes": [{"name": "Neon", "appearance": "dark", "style": style}]}
+    write(zdir / "themes/neon.json", json.dumps(theme, indent=2) + "\n")
+
+    # Point the dark theme at it, or back. One line, in place: settings.json
+    # is the repo's file (the directory is stowed as one link).
+    keep = HOME / ".cache/zed-glass-theme"
+    text = settings.read_text()
+    m = re.search(r'^(\s*"dark":\s*")([^"]*)(")', text, re.M)
+    if not m:
+        return
+    current = m.group(2)
+    if NEON and current != "Neon":
+        keep.write_text(current)
+        want = "Neon"
+    elif not NEON and current == "Neon":
+        want = keep.read_text().strip() if keep.exists() else "Gruvbox Dark Hard"
+    else:
+        return
+    with open(settings, "w") as f:
+        f.write(text[:m.start(2)] + want + text[m.end(2):])
+
+
 TERMINALS = [alacritty, ptyxis, gnome_terminal]
 # What follows the skin: `theme-sync skin`, run by Quickshell on every switch.
-SKINNED = [hyprland, btop, starship, alacritty, ptyxis, gnome_terminal]
-TARGETS = [hyprland, hyprlock, btop, starship, kitty, alacritty, ptyxis, gnome_terminal, rofi, icons, gtk, kde, vscode, chromium, neovim, mpv]
+SKINNED = [hyprland, btop, starship, alacritty, ptyxis, gnome_terminal, zed]
+TARGETS = [hyprland, hyprlock, btop, starship, kitty, alacritty, ptyxis, gnome_terminal, rofi, icons, gtk, kde, vscode, chromium, neovim, mpv, zed]
 
 
 def main():

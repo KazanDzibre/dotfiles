@@ -17,3 +17,7 @@ waypaper/.config/waypaper/config.ini
 
 # ~/.config/git links into terminal/, so a saved login would land in the repo.
 terminal/.config/git/credentials
+
+# theme-sync generates Zed's Neon theme from the wallpaper (the zed directory
+# is stowed as one link, so it would otherwise land in the repo).
+zed/.config/zed/themes/neon.json
