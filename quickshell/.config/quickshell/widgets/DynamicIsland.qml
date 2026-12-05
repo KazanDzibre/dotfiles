@@ -1398,7 +1398,7 @@ PanelWindow {
   component Art: ClippingRectangle {
     id: art
 
-    property int corner: 6
+    property real corner: Theme.corner(6)
 
     radius: corner
     color: root.hot
@@ -1501,8 +1501,13 @@ PanelWindow {
     anchors.verticalCenter: parent.verticalCenter
     width: chipLabel.implicitWidth + 22
     height: 26
-    radius: 13
-    color: strong ? (chipArea.containsMouse ? Qt.lighter(root.hot, 1.1) : root.hot) : chipArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.11)
+    radius: Theme.corner(13)
+    // Neon: a strong chip is a dark button outlined and lettered in the
+    // signal colour, like the control center's tiles, not a solid block.
+    readonly property bool neonStrong: Skin.neon && strong
+    color: neonStrong ? Qt.rgba(root.hot.r, root.hot.g, root.hot.b, chipArea.containsMouse ? 0.26 : 0.14) : strong ? (chipArea.containsMouse ? Qt.lighter(root.hot, 1.1) : root.hot) : chipArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.11)
+    border.width: neonStrong ? 1 : 0
+    border.color: root.hot
 
     Behavior on color {
       ColorAnimation {
@@ -1516,7 +1521,7 @@ PanelWindow {
       text: chip.label
       font.pixelSize: Theme.smallSize + 1
       font.bold: true
-      color: chip.strong ? "#140f08" : root.ink
+      color: chip.neonStrong ? root.hot : chip.strong ? "#140f08" : root.ink
     }
 
     MouseArea {
@@ -1546,8 +1551,11 @@ PanelWindow {
 
     implicitWidth: pillText.implicitWidth + 22
     height: 24
-    radius: 12
-    color: main ? root.hot : pillMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.09)
+    radius: Theme.corner(12)
+    readonly property bool neonMain: Skin.neon && main
+    color: neonMain ? Qt.rgba(root.hot.r, root.hot.g, root.hot.b, pillMouse.containsMouse ? 0.26 : 0.14) : main ? root.hot : pillMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.09)
+    border.width: neonMain ? 1 : 0
+    border.color: root.hot
 
     Behavior on color {
       ColorAnimation {
@@ -1560,7 +1568,7 @@ PanelWindow {
       anchors.centerIn: parent
       text: pill.label
       font.pixelSize: Theme.smallSize + 1
-      color: pill.main ? "#140f08" : root.ink
+      color: pill.neonMain ? root.hot : pill.main ? "#140f08" : root.ink
     }
 
     MouseArea {
@@ -1788,6 +1796,21 @@ PanelWindow {
       cut: root.neonCutSize
       fill: "#000000"
       stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, 0.35)
+    }
+    // Open as a card: a neon line along the top as well.
+    Rectangle {
+      visible: root.neonCut
+      x: root.neonCutSize
+      y: 0
+      width: shape.width - root.neonCutSize
+      height: 2
+      color: root.neonEdge
+      opacity: shape.height > 60 ? 1 : 0
+      Behavior on opacity {
+        NumberAnimation {
+          duration: Theme.motionBase
+        }
+      }
     }
     Rectangle {
       visible: root.neonCut
@@ -2216,7 +2239,7 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         width: 20
         height: 20
-        corner: 4
+        corner: Theme.corner(4)
       }
 
       ClockFace {
@@ -2253,7 +2276,7 @@ PanelWindow {
         Art {
           anchors.fill: parent
           visible: root.mode === "music"
-          corner: 8
+          corner: Theme.corner(8)
         }
 
         Ink {
@@ -2327,12 +2350,12 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: 130
               height: 4
-              radius: 2
+              radius: Theme.corner(2)
               color: Qt.rgba(1, 1, 1, 0.16)
 
               Rectangle {
                 height: parent.height
-                radius: 2
+                radius: Theme.corner(2)
                 color: root.hot
                 width: parent.width * Math.min(1, Moments.sink && Moments.sink.audio ? Moments.sink.audio.volume : 0)
 
@@ -2395,7 +2418,7 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         width: 38
         height: 38
-        radius: 12
+        radius: Theme.corner(12)
         color: root.hot
 
         Ink {
@@ -2988,7 +3011,7 @@ PanelWindow {
 
             width: 32
             height: 32
-            radius: 16
+            radius: Theme.corner(16)
             color: modelData.on ? root.hot : hot ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.09)
             scale: quickLayer.shown ? (root.quickHover === index ? 1.18 : 1) : 0.4
 
@@ -3191,7 +3214,7 @@ PanelWindow {
             anchors.margins: 8
             width: 28
             height: 28
-            radius: 14
+            radius: Theme.corner(14)
             color: tvReturnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.1)
 
             Ink {
@@ -3238,7 +3261,7 @@ PanelWindow {
                 required property var modelData
                 width: 30
                 height: 30
-                radius: 15
+                radius: Theme.corner(15)
                 color: tvBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
 
                 Ink {
@@ -3293,7 +3316,7 @@ PanelWindow {
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               height: tvSeekArea.containsMouse ? 5 : 3
-              radius: height / 2
+              radius: Theme.corner(height / 2)
               color: Qt.rgba(1, 1, 1, 0.25)
               Behavior on height {
                 NumberAnimation {
@@ -3362,7 +3385,7 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         width: 40
         height: 40
-        radius: 12
+        radius: Theme.corner(12)
         color: root.hot
 
         Column {
@@ -3504,7 +3527,7 @@ PanelWindow {
           y: root.selected * 46
           width: parent.width
           height: 46
-          radius: 15
+          radius: Theme.corner(15)
           color: Qt.rgba(1, 1, 1, 0.11)
 
           Behavior on y {
@@ -3535,7 +3558,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: 30
               height: 30
-              radius: 9
+              radius: Theme.corner(9)
               color: resultRow.modelData.icon ? "transparent" : Qt.rgba(1, 1, 1, 0.1)
 
               IconImage {
@@ -3667,7 +3690,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: clearText.implicitWidth + 18
             height: 22
-            radius: 11
+            radius: Theme.corner(11)
             color: clearArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
 
             Ink {
@@ -3709,7 +3732,7 @@ PanelWindow {
               anchors.horizontalCenter: parent.horizontalCenter
               width: parent.width - 18
               height: 14
-              radius: 7
+              radius: Theme.corner(7)
               color: Qt.rgba(1, 1, 1, 0.05)
             }
 
@@ -3717,7 +3740,7 @@ PanelWindow {
               id: noteCard
               width: parent.width
               height: parent.height - (note.more > 0 ? 5 : 0)
-              radius: 14
+              radius: Theme.corner(14)
               color: noteArea.containsMouse ? Qt.rgba(0.17, 0.17, 0.17, 1) : Qt.rgba(0.09, 0.09, 0.09, 1)
 
               Behavior on color {
@@ -3746,7 +3769,7 @@ PanelWindow {
                 y: 9
                 width: 32
                 height: 32
-                radius: 10
+                radius: Theme.corner(10)
                 color: inboxIcon.status === Image.Ready ? "transparent" : root.hot
 
                 IconImage {
@@ -3799,7 +3822,7 @@ PanelWindow {
                       anchors.verticalCenter: parent.verticalCenter
                       width: stackLabel.implicitWidth + 12
                       height: 16
-                      radius: 8
+                      radius: Theme.corner(8)
                       color: Qt.rgba(1, 1, 1, 0.14)
 
                       Ink {
@@ -3844,7 +3867,7 @@ PanelWindow {
                 y: 14
                 width: 22
                 height: 22
-                radius: 11
+                radius: Theme.corner(11)
                 color: dismissArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
 
                 Ink {
@@ -3889,7 +3912,7 @@ PanelWindow {
 
                     width: Math.min(130, actionText.implicitWidth + 20)
                     height: 24
-                    radius: 12
+                    radius: Theme.corner(12)
                     color: actionArea.containsMouse ? root.hot : Qt.rgba(1, 1, 1, 0.12)
 
                     Behavior on color {
@@ -4033,7 +4056,7 @@ PanelWindow {
 
             width: (parent.width - 8) / 2
             height: parent.height
-            radius: 20
+            radius: Theme.corner(20)
             color: picked ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.04)
             border.width: picked ? 1.5 : 0
             border.color: root.hot
@@ -4093,7 +4116,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: shelfClearText.implicitWidth + 18
             height: 22
-            radius: 11
+            radius: Theme.corner(11)
             color: shelfClearArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
 
             Ink {
@@ -4123,7 +4146,7 @@ PanelWindow {
 
             width: parent.width
             height: 46
-            radius: 13
+            radius: Theme.corner(13)
             color: shelfArea.containsMouse ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, 0.06)
 
             // Drag this row out onto anything that takes files.
@@ -4155,7 +4178,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: 32
               height: 32
-              radius: 8
+              radius: Theme.corner(8)
               color: Qt.rgba(1, 1, 1, 0.1)
 
               Image {
@@ -4194,7 +4217,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: Phone.connected ? 26 : 0
               height: 26
-              radius: 13
+              radius: Theme.corner(13)
               visible: Phone.connected
               color: shelfPhoneArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
 
@@ -4221,7 +4244,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: 26
               height: 26
-              radius: 13
+              radius: Theme.corner(13)
               color: shelfCopyArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
 
               Ink {
@@ -4247,7 +4270,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: 26
               height: 26
-              radius: 13
+              radius: Theme.corner(13)
               color: shelfRemoveArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
 
               Ink {
@@ -4319,7 +4342,7 @@ PanelWindow {
 
             width: askBtnText.implicitWidth + 18
             height: 24
-            radius: 12
+            radius: Theme.corner(12)
             color: askBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
 
             Ink {
@@ -4567,7 +4590,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: aqiRow.implicitWidth + 18
             height: 22
-            radius: 11
+            radius: Theme.corner(11)
             color: Qt.alpha(Weather.aqiBand.color, 0.2)
 
             Row {
@@ -4579,7 +4602,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 8
                 height: 8
-                radius: 4
+                radius: Theme.corner(4)
                 color: Weather.aqiBand.color
               }
               Ink {
@@ -4607,7 +4630,7 @@ PanelWindow {
           anchors.verticalCenterOffset: 20
           width: wxToggleText.implicitWidth + 22
           height: 24
-          radius: 12
+          radius: Theme.corner(12)
           visible: Weather.days.length > 0
           color: wxToggleArea.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.12)
           scale: wxToggleArea.pressed ? 0.92 : 1
@@ -4768,7 +4791,7 @@ PanelWindow {
           anchors.horizontalCenter: parent.horizontalCenter
           width: 192
           height: 192
-          radius: 12
+          radius: Theme.corner(12)
           color: WifiShare.path.length > 0 ? "white" : Qt.rgba(1, 1, 1, 0.08)
 
           Image {
@@ -4882,7 +4905,7 @@ PanelWindow {
 
               width: 88
               height: 32
-              radius: 16
+              radius: Theme.corner(16)
               opacity: off ? 0.4 : 1
               color: swArea.containsMouse && !off ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, modelData.id === "toggle" ? 0.16 : 0.1)
               scale: swArea.pressed && !off ? 0.92 : 1
@@ -5031,7 +5054,7 @@ PanelWindow {
 
             width: parent.width
             height: 38
-            radius: 13
+            radius: Theme.corner(13)
             color: memoArea.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : "transparent"
             opacity: modelData.done ? 0.45 : 1
 
@@ -5066,7 +5089,7 @@ PanelWindow {
               // The empty ring, which the fill covers.
               Rectangle {
                 anchors.fill: parent
-                radius: 7.5
+                radius: Theme.corner(7.5)
                 color: "transparent"
                 border.width: 1.5
                 border.color: Qt.rgba(0.96, 0.94, 0.89, 0.55)
@@ -5082,7 +5105,7 @@ PanelWindow {
               // The fill grows from the centre with a little overshoot.
               Rectangle {
                 anchors.fill: parent
-                radius: 7.5
+                radius: Theme.corner(7.5)
                 color: root.hot
                 scale: memoItem.modelData.done ? 1 : 0
 
@@ -5144,7 +5167,7 @@ PanelWindow {
               Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 1.5
-                radius: 0.75
+                radius: Theme.corner(0.75)
                 color: memoText.color
                 width: memoItem.modelData.done ? Math.min(memoText.contentWidth, memoText.width) : 0
 
@@ -5194,7 +5217,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 22
                 height: 22
-                radius: 11
+                radius: Theme.corner(11)
                 visible: memoArea.containsMouse || memoRemove.containsMouse
                 color: memoRemove.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
 
@@ -5260,7 +5283,7 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
           width: reminderChip.implicitWidth + 14
           height: 18
-          radius: 9
+          radius: Theme.corner(9)
           color: root.hot
 
           Ink {
@@ -5323,7 +5346,7 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
           width: alertValue.implicitWidth + 16
           height: 18
-          radius: 9
+          radius: Theme.corner(9)
           color: root.alertColor
 
           Ink {
@@ -5369,7 +5392,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: cardValue.implicitWidth + 16
             height: 18
-            radius: 9
+            radius: Theme.corner(9)
             color: root.alertColor
 
             Ink {
@@ -5403,7 +5426,7 @@ PanelWindow {
 
               width: alertBtnText.implicitWidth + 24
               height: 26
-              radius: 13
+              radius: Theme.corner(13)
               color: alertBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
 
               Ink {
@@ -5553,7 +5576,7 @@ PanelWindow {
               x: modelData.step < 0 ? 0 : monthBar.width - width
               width: 26
               height: 26
-              radius: 13
+              radius: Theme.corner(13)
               color: monthArrowArea.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
 
               Ink {
@@ -5650,7 +5673,7 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: 27
                 height: 27
-                radius: 13.5
+                radius: Theme.corner(13.5)
                 color: dateCell.modelData.today ? root.hot : dateArea.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
                 border.width: dateCell.modelData.picked && !dateCell.modelData.today ? 1.5 : 0
                 border.color: root.hot
@@ -5678,7 +5701,7 @@ PanelWindow {
                       required property var modelData
                       width: 4
                       height: 4
-                      radius: 2
+                      radius: Theme.corner(2)
                       color: dateCell.modelData.today && modelData === 0 ? "#140f08" : root.calColor(modelData)
                     }
                   }
@@ -5705,7 +5728,7 @@ PanelWindow {
           anchors.top: monthGrid.bottom
           anchors.topMargin: 10
           height: 28
-          radius: 14
+          radius: Theme.corner(14)
           color: Qt.rgba(1, 1, 1, 0.07)
           clip: true
 
@@ -5794,7 +5817,7 @@ PanelWindow {
 
               width: parent.width
               height: 26
-              radius: 9
+              radius: Theme.corner(9)
               color: isNext ? Qt.rgba(1, 1, 1, 0.07) : eventArea.containsMouse && modelData.link ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
               opacity: isPast ? 0.45 : 1
 
@@ -5805,7 +5828,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 6
                 height: 6
-                radius: 3
+                radius: Theme.corner(3)
                 color: root.calColor(eventRow.modelData.cal ?? 0)
               }
 
@@ -5897,7 +5920,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               width: focusText.implicitWidth + 18
               height: 24
-              radius: 12
+              radius: Theme.corner(12)
               color: focusArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
               scale: focusArea.pressed ? 0.9 : 1
 
@@ -5998,7 +6021,7 @@ PanelWindow {
           Art {
             width: 56
             height: 56
-            corner: 14
+            corner: Theme.corner(14)
           }
 
           Column {
@@ -6047,13 +6070,13 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 90
             height: 4
-            radius: 2
+            radius: Theme.corner(2)
             color: Qt.rgba(1, 1, 1, 0.14)
 
             Rectangle {
               width: Media.length > 0 ? parent.width * Math.min(1, Media.position / Media.length) : 0
               height: parent.height
-              radius: 2
+              radius: Theme.corner(2)
               color: root.tint
 
               Behavior on width {
@@ -6166,7 +6189,7 @@ PanelWindow {
 
               width: main ? 40 : 32
               height: width
-              radius: width / 2
+              radius: Theme.corner(width / 2)
               color: ctlArea.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : main ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
               scale: ctlArea.pressed ? 0.84 : 1
 
@@ -6244,13 +6267,13 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
           width: 160
           height: 6
-          radius: 3
+          radius: Theme.corner(3)
           color: Qt.rgba(1, 1, 1, 0.14)
 
           Rectangle {
             width: Math.max(height, parent.width * levelLayer.value)
             height: parent.height
-            radius: 3
+            radius: Theme.corner(3)
             color: levelLayer.which === "mute" ? root.inkDim : root.hot
 
             Behavior on width {
@@ -6307,7 +6330,7 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
           width: chipText.implicitWidth + 14
           height: 18
-          radius: 9
+          radius: Theme.corner(9)
           color: toastLayer.m.on ? root.hot : Qt.rgba(1, 1, 1, 0.14)
 
           Ink {
@@ -6348,7 +6371,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: 12
             height: 12
-            radius: 6
+            radius: Theme.corner(6)
             color: modelData
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.2)
@@ -6460,7 +6483,7 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
           width: 76
           height: 46
-          radius: 9
+          radius: Theme.corner(9)
           color: Qt.rgba(1, 1, 1, 0.1)
           border.width: 1
           border.color: Qt.rgba(1, 1, 1, 0.2)
@@ -6539,7 +6562,7 @@ PanelWindow {
           visible: clipLayer.d ? (clipLayer.d.swatch !== undefined || clipLayer.d.badge !== undefined) : false
           width: visible ? 26 : 0
           height: 26
-          radius: 8
+          radius: Theme.corner(8)
           color: !clipLayer.d ? "transparent" : clipLayer.d.swatch ? clipLayer.d.swatch : clipLayer.d.tone === "good" ? root.good : clipLayer.d.tone === "dim" ? Qt.rgba(1, 1, 1, 0.12) : root.hot
           border.width: 1
           border.color: Qt.rgba(1, 1, 1, 0.18)
@@ -6650,7 +6673,7 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
           width: 40
           height: 40
-          radius: 12
+          radius: Theme.corner(12)
           color: noteIcon.status === Image.Ready ? "transparent" : root.hot
 
           IconImage {
@@ -6704,7 +6727,7 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
           width: 40
           height: 40
-          radius: 12
+          radius: Theme.corner(12)
           color: root.hot
 
           Ink {
@@ -6750,7 +6773,7 @@ PanelWindow {
     y: shape.y + shape.height + 8
     width: quickName.implicitWidth + 22
     height: 24
-    radius: 12
+    radius: Theme.corner(12)
     color: "#050403"
     border.width: 1
     border.color: root.rim
@@ -6777,7 +6800,7 @@ PanelWindow {
 
     width: root.compactH
     height: root.compactH
-    radius: height / 2
+    radius: Theme.corner(height / 2)
     color: "#050403"
     border.width: 1
     border.color: Qt.rgba(1, 1, 1, 0.1)
@@ -6924,7 +6947,7 @@ PanelWindow {
       y: root.compactH + 6
       width: tipColumn.implicitWidth + 22
       height: tipColumn.implicitHeight + 12
-      radius: 11
+      radius: Theme.corner(11)
       color: "#050403"
       border.width: 1
       border.color: Qt.rgba(1, 1, 1, 0.08)
@@ -7197,7 +7220,7 @@ PanelWindow {
     y: shape.y + (root.compactH - height) / 2
     width: 8
     height: 8
-    radius: 4
+    radius: Theme.corner(4)
     scale: on ? 1 : 0
     visible: scale > 0.01
 
@@ -7221,7 +7244,7 @@ PanelWindow {
       y: 18
       width: pdotLabel.implicitWidth + 20
       height: 24
-      radius: 10
+      radius: Theme.corner(10)
       color: "#050403"
       opacity: pdotArea.containsMouse ? 1 : 0
 
@@ -7264,7 +7287,7 @@ PanelWindow {
     y: shape.y + (root.compactH - height) / 2
     width: 7
     height: 7
-    radius: 3.5
+    radius: Theme.corner(3.5)
     color: root.hot
     scale: IdleInhibit.enabled ? 1 : 0
     visible: scale > 0.01
