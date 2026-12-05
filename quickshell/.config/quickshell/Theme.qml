@@ -258,6 +258,13 @@ Singleton {
   readonly property int iconSize: 14
   readonly property int smallSize: 11
 
+  // A corner radius for the current skin: as given in Glass, nearly square in
+  // Neon. Surfaces with their own Neon shape (Island, MorphPanel,
+  // NeonSurface) don't need it; tiles, buttons and bars inside them do.
+  function corner(r) {
+    return Skin.neon ? Math.min(r, 2) : r;
+  }
+
   readonly property int animFast: 140
   // The motion scale: the speeds the shell's animations are measured in.
   readonly property int motionTap: 90

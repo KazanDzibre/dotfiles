@@ -65,7 +65,7 @@ MorphPanel {
         visible: Clipboard.count > 0
         width: 22
         height: 22
-        radius: 11
+        radius: Theme.corner(11)
         color: clearHover.containsMouse ? Theme.crit : "transparent"
 
         Text {
@@ -91,7 +91,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 30
-    radius: 8
+    radius: Theme.corner(8)
     color: Theme.raised
     border.width: 1
     border.color: searchField.activeFocus ? Theme.accent : "transparent"
@@ -197,7 +197,7 @@ MorphPanel {
 
           width: list.width
           height: 34
-          radius: 8
+          radius: Theme.corner(8)
           color: rowHover.containsMouse ? Theme.hover : "transparent"
 
           Behavior on color {
@@ -235,7 +235,7 @@ MorphPanel {
             Rectangle {
               anchors.fill: parent
               visible: row.info.type === "color"
-              radius: 8
+              radius: Theme.corner(8)
               color: row.info.color ?? "transparent"
               border.width: 1
               border.color: Theme.border
@@ -288,7 +288,7 @@ MorphPanel {
             anchors.verticalCenter: parent.verticalCenter
             width: 20
             height: 20
-            radius: 10
+            radius: Theme.corner(10)
             opacity: rowHover.containsMouse || removeHover.containsMouse ? 1 : 0
             color: removeHover.containsMouse ? Theme.crit : "transparent"
 

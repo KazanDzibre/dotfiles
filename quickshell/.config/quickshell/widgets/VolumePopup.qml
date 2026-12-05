@@ -99,7 +99,7 @@ MorphPanel {
       anchors.verticalCenter: parent.verticalCenter
       width: 30
       height: 30
-      radius: 15
+      radius: Theme.corner(15)
       color: root.sinkAudio && root.sinkAudio.muted ? Theme.crit : muteHover.containsMouse ? Theme.hover : Theme.raised
 
       Behavior on color {
@@ -147,7 +147,7 @@ MorphPanel {
       Rectangle {
         width: parent.width
         height: 3
-        radius: 1.5
+        radius: Theme.corner(1.5)
         color: Theme.raised
 
         Rectangle {
@@ -207,7 +207,7 @@ MorphPanel {
           anchors.verticalCenter: parent.verticalCenter
           width: 26
           height: 26
-          radius: 13
+          radius: Theme.corner(13)
           color: appRow.audio && appRow.audio.muted ? Theme.crit : appHover.containsMouse ? Theme.hover : Theme.raised
 
           Behavior on color {
@@ -302,7 +302,7 @@ MorphPanel {
       anchors.verticalCenter: parent.verticalCenter
       width: 30
       height: 30
-      radius: 15
+      radius: Theme.corner(15)
       color: root.sourceAudio && root.sourceAudio.muted ? Theme.crit : micHover.containsMouse ? Theme.hover : Theme.raised
 
       Behavior on color {
@@ -378,7 +378,7 @@ MorphPanel {
 
         width: parent.width
         height: 28
-        radius: 8
+        radius: Theme.corner(8)
         color: current ? Theme.accentSoft : deviceHover.containsMouse ? Theme.hover : "transparent"
 
         Behavior on color {

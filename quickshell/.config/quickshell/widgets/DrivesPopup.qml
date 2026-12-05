@@ -64,7 +64,7 @@ MorphPanel {
 
       width: parent.width
       height: body.implicitHeight + 20
-      radius: 10
+      radius: Theme.corner(10)
       color: Theme.raised
 
       Column {
@@ -138,7 +138,7 @@ MorphPanel {
         anchors.topMargin: 8
         width: ejectRow.implicitWidth + 14
         height: 22
-        radius: 11
+        radius: Theme.corner(11)
         color: card.busy ? Theme.accentSoft : lit ? Theme.accent : Theme.hover
 
         Behavior on color {

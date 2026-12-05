@@ -94,7 +94,7 @@ MorphPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   width: chipText.implicitWidth + 16
                   height: 22
-                  radius: 7
+                  radius: Theme.corner(7)
                   color: Theme.raised
 
                   Text {
@@ -134,7 +134,7 @@ MorphPanel {
       y: flick.visibleArea.yPosition * flick.height
       width: 3
       height: Math.max(24, flick.visibleArea.heightRatio * flick.height)
-      radius: 1.5
+      radius: Theme.corner(1.5)
       color: Theme.fgDim
       opacity: 0.5
     }

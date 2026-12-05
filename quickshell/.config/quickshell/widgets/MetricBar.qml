@@ -66,7 +66,7 @@ Column {
   Rectangle {
     width: parent.width
     height: 5
-    radius: 2.5
+    radius: Theme.corner(2.5)
     color: Theme.raised
 
     Rectangle {

@@ -30,15 +30,30 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     width: parent.width
     height: root.pill ? 26 : 6
-    radius: height / 2
+    radius: Theme.corner(height / 2)
     color: Theme.raised
     clip: root.pill
 
     Rectangle {
       width: Math.max(height, track.width * root.clamp(root.value))
       height: parent.height
-      radius: height / 2
+      radius: Theme.corner(height / 2)
       color: root.enabled ? root.fill : Theme.fgDim
+      // Neon: the fill runs from the info colour into the live one.
+      gradient: Skin.neon && root.enabled ? neonFill : null
+
+      Gradient {
+        id: neonFill
+        orientation: Gradient.Horizontal
+        GradientStop {
+          position: 0
+          color: Theme.neonInfo
+        }
+        GradientStop {
+          position: 1
+          color: Theme.neonLive
+        }
+      }
 
       Behavior on width {
         NumberAnimation {
@@ -74,7 +89,7 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     width: 12
     height: 12
-    radius: 6
+    radius: Theme.corner(6)
     color: root.enabled ? root.fill : Theme.fgDim
     border.width: 2
     border.color: Theme.base

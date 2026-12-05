@@ -65,7 +65,7 @@ MorphPanel {
         anchors.verticalCenter: parent.verticalCenter
         width: 24
         height: 24
-        radius: 12
+        radius: Theme.corner(12)
         color: refreshHover.containsMouse ? Theme.hover : "transparent"
 
         Text {
@@ -130,7 +130,7 @@ MorphPanel {
 
         width: (tabs.width - tabs.spacing * 2) / 3
         height: 32
-        radius: 9
+        radius: Theme.corner(9)
         color: current ? Theme.accentSoft : tabHover.containsMouse ? Theme.hover : Theme.raised
 
         Behavior on color {
@@ -206,7 +206,7 @@ MorphPanel {
 
             width: quoteList.width
             height: 54
-            radius: 10
+            radius: Theme.corner(10)
             color: quoteHover.containsMouse ? Theme.hover : Theme.raised
 
             Behavior on color {
@@ -343,7 +343,7 @@ MorphPanel {
             width: storyList.width
             implicitHeight: storyText.implicitHeight + 18
             height: implicitHeight
-            radius: 10
+            radius: Theme.corner(10)
             color: storyHover.containsMouse ? Theme.hover : "transparent"
 
             Behavior on color {
@@ -445,7 +445,7 @@ MorphPanel {
 
             height: 22
             width: chipLabel.implicitWidth + 18
-            radius: 11
+            radius: Theme.corner(11)
             color: current ? Theme.accent : chipHover.containsMouse ? Theme.hover : Theme.raised
 
             Behavior on color {
@@ -503,7 +503,7 @@ MorphPanel {
               width: devList.width
               implicitHeight: postText.implicitHeight + 18
               height: implicitHeight
-              radius: 10
+              radius: Theme.corner(10)
               color: postHover.containsMouse ? Theme.hover : "transparent"
 
               Behavior on color {
@@ -568,7 +568,7 @@ MorphPanel {
                       anchors.verticalCenter: parent.verticalCenter
                       height: 15
                       width: badge.implicitWidth + 12
-                      radius: 7
+                      radius: Theme.corner(7)
                       color: Theme.accentSoft
 
                       Text {

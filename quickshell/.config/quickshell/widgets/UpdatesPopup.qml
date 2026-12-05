@@ -69,7 +69,7 @@ MorphPanel {
         anchors.verticalCenter: parent.verticalCenter
         width: 24
         height: 24
-        radius: 12
+        radius: Theme.corner(12)
         color: refreshHover.containsMouse ? Theme.hover : "transparent"
 
         Text {
@@ -197,7 +197,7 @@ MorphPanel {
             visible: pkg.modelData.aur
             width: 30
             height: 16
-            radius: 8
+            radius: Theme.corner(8)
             color: Theme.accentSoft
 
             Text {
@@ -219,7 +219,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 32
-    radius: 9
+    radius: Theme.corner(9)
     visible: Updates.count > 0
     color: installHover.containsMouse ? Theme.accent : Theme.accentSoft
 

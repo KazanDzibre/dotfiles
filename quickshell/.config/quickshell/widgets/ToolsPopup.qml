@@ -32,7 +32,7 @@ MorphPanel {
 
     width: (root.inner - 24) / 4
     height: 60
-    radius: 14
+    radius: Theme.corner(14)
     color: launchArea.containsMouse ? Theme.accentSoft : Theme.raised
     scale: launchArea.pressed ? 0.93 : 1
     transform: Translate {
@@ -86,7 +86,7 @@ MorphPanel {
       anchors.margins: 6
       width: Math.max(16, badgeText.implicitWidth + 8)
       height: 16
-      radius: 8
+      radius: Theme.corner(8)
       color: Theme.accent
 
       Text {

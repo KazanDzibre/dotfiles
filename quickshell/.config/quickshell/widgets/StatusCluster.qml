@@ -61,6 +61,10 @@ Item {
       notifications: notificationPopup,
       tools: toolsPopup
     };
+    if (name === "center") {
+      cc.toggle();
+      return;
+    }
     if (name === "wallpaper") {
       cc.close();
       picker.open();

@@ -140,7 +140,7 @@ MorphPanel {
         anchors.verticalCenter: parent.verticalCenter
         width: 36
         height: 20
-        radius: 10
+        radius: Theme.corner(10)
         color: root.poweredOn ? Theme.accent : Theme.raised
 
         Behavior on color {
@@ -154,7 +154,7 @@ MorphPanel {
           anchors.verticalCenter: parent.verticalCenter
           width: 14
           height: 14
-          radius: 7
+          radius: Theme.corner(7)
           color: root.poweredOn ? Theme.base : Theme.fgDim
 
           Behavior on x {
@@ -227,7 +227,7 @@ MorphPanel {
 
           width: listColumn.width
           height: 36
-          radius: 9
+          radius: Theme.corner(9)
           color: modelData.connected ? Theme.accentSoft : rowHover.containsMouse ? Theme.hover : "transparent"
 
           Behavior on color {
@@ -316,7 +316,7 @@ MorphPanel {
             anchors.verticalCenter: parent.verticalCenter
             width: 22
             height: 22
-            radius: 11
+            radius: Theme.corner(11)
             visible: deviceRow.known
             opacity: rowHover.containsMouse || forgetHover.containsMouse ? 1 : 0
             color: forgetHover.containsMouse ? Theme.crit : "transparent"

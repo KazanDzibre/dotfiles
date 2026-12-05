@@ -18,6 +18,7 @@ pragma Singleton
 
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Networking
@@ -35,6 +36,16 @@ Singleton {
   // Ask a bar to open one of its panels; the screen name keeps it to the screen
   // the island was clicked on.
   signal popupRequested(string name, string screenName)
+
+  // From a shell or a key: qs ipc call panel open center (or wifi, volume,
+  // bluetooth, clipboard...), on the focused screen.
+  IpcHandler {
+    target: "panel"
+
+    function open(name: string): void {
+      root.popupRequested(name, Hyprland.focusedMonitor?.name ?? "");
+    }
+  }
 
   function show(data, ms) {
     if (!root.ready)

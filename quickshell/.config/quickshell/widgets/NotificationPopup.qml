@@ -36,7 +36,7 @@ MorphPanel {
         anchors.verticalCenter: parent.verticalCenter
         width: 24
         height: 24
-        radius: 12
+        radius: Theme.corner(12)
         color: Notifications.doNotDisturb ? Theme.accentSoft : dndHover.containsMouse ? Theme.hover : "transparent"
 
         Behavior on color {
@@ -68,7 +68,7 @@ MorphPanel {
         visible: Notifications.count > 0
         width: 24
         height: 24
-        radius: 12
+        radius: Theme.corner(12)
         color: clearHover.containsMouse ? Theme.crit : "transparent"
 
         Text {

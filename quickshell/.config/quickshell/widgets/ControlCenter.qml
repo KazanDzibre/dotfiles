@@ -202,9 +202,20 @@ MorphPanel {
 
     width: (root.inner - 8) / 2
     height: 54
-    radius: 16
-    color: on ? (tileArea.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent) : tileArea.containsMouse ? Theme.hover : Theme.raised
+    radius: Theme.corner(16)
+    // Neon: an "on" tile stays dark, tinted, with a neon bar on its left edge
+    // and its text in the signal colour, instead of a solid block.
+    readonly property bool neonOn: Skin.neon && on
+    readonly property color ink: neonOn ? Theme.accent : on ? Theme.base : Theme.fg
+    color: neonOn ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, tileArea.containsMouse ? 0.22 : 0.13) : on ? (tileArea.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent) : tileArea.containsMouse ? Theme.hover : Theme.raised
     scale: tileArea.pressed ? 0.96 : 1
+
+    Rectangle {
+      visible: tile.neonOn
+      width: 3
+      height: parent.height
+      color: Theme.accent
+    }
 
     Behavior on color {
       ColorAnimation {
@@ -237,7 +248,7 @@ MorphPanel {
         anchors.verticalCenter: parent.verticalCenter
         text: tile.glyph
         filled: tile.on
-        color: tile.on ? Theme.base : Theme.fg
+        color: tile.ink
       }
 
       Column {
@@ -248,13 +259,13 @@ MorphPanel {
           width: tile.width - 14 - 11 - 20 - (tile.detail ? 28 : 12)
           text: tile.label
           font.bold: true
-          color: tile.on ? Theme.base : Theme.fg
+          color: tile.ink
         }
         Label {
           width: tile.width - 14 - 11 - 20 - (tile.detail ? 28 : 12)
           text: tile.sub
           font.pixelSize: Theme.smallSize
-          color: tile.on ? Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, 0.7) : Theme.fgDim
+          color: tile.neonOn ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.7) : tile.on ? Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, 0.7) : Theme.fgDim
         }
       }
     }
@@ -266,14 +277,14 @@ MorphPanel {
       anchors.verticalCenter: parent.verticalCenter
       width: 24
       height: 36
-      radius: 10
+      radius: Theme.corner(10)
       color: detailArea.containsMouse ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
 
       Glyph {
         anchors.centerIn: parent
         text: Icons.chevronRight
         font.pixelSize: Theme.iconSize
-        color: tile.on ? Theme.base : Theme.fgDim
+        color: tile.neonOn ? Theme.accent : tile.on ? Theme.base : Theme.fgDim
       }
 
       MouseArea {
@@ -420,7 +431,7 @@ MorphPanel {
     visible: Media.hasPlayer
     width: root.inner
     height: 54
-    radius: 14
+    radius: Theme.corner(14)
     color: Theme.raised
 
     // The song's own colour (from its cover), fading in and out as songs come
@@ -468,7 +479,7 @@ MorphPanel {
       anchors.verticalCenter: parent.verticalCenter
       width: 36
       height: 36
-      radius: 8
+      radius: Theme.corner(8)
       color: Theme.accentSoft
 
       Image {
@@ -534,7 +545,7 @@ MorphPanel {
 
           width: main ? 34 : 28
           height: width
-          radius: width / 2
+          radius: Theme.corner(width / 2)
           color: mediaBtnArea.containsMouse ? Theme.hover : main ? Qt.rgba(mediaSection.cover.r, mediaSection.cover.g, mediaSection.cover.b, 0.24) : "transparent"
           scale: mediaBtnArea.pressed ? 0.86 : 1
 
@@ -641,7 +652,7 @@ MorphPanel {
   ClippingRectangle {
     width: root.inner
     height: 64
-    radius: 14
+    radius: Theme.corner(14)
     color: Theme.raised
 
     Image {
@@ -708,7 +719,7 @@ MorphPanel {
       anchors.margins: 9
       width: parallaxRow.implicitWidth + 18
       height: 24
-      radius: 12
+      radius: Theme.corner(12)
       color: Wallpaper.parallax ? Theme.accent : parallaxArea.containsMouse ? Qt.rgba(0, 0, 0, 0.6) : Qt.rgba(0, 0, 0, 0.45)
       border.width: 1
       border.color: Qt.rgba(1, 1, 1, Wallpaper.parallax ? 0 : 0.25)
@@ -728,7 +739,7 @@ MorphPanel {
           anchors.verticalCenter: parent.verticalCenter
           width: 6
           height: 6
-          radius: 3
+          radius: Theme.corner(3)
           color: Wallpaper.parallax ? Theme.base : "white"
           opacity: Wallpaper.parallax ? 1 : 0.6
         }
@@ -765,7 +776,7 @@ MorphPanel {
 
         width: (root.inner - 6 * 4) / 5
         height: 40
-        radius: 9
+        radius: Theme.corner(9)
         color: Theme.raised
         border.width: nextArea.containsMouse ? 2 : 0
         border.color: Theme.accent
@@ -825,7 +836,7 @@ MorphPanel {
     id: appsSection
     width: root.inner
     height: 46
-    radius: 14
+    radius: Theme.corner(14)
     color: appsArea.containsMouse ? Theme.accentSoft : "transparent"
     border.width: 1
     border.color: Theme.border
@@ -1015,7 +1026,7 @@ MorphPanel {
 
           width: 32
           height: 32
-          radius: 11
+          radius: Theme.corner(11)
           color: isArmed ? Qt.rgba(Theme.crit.r, Theme.crit.g, Theme.crit.b, 0.25) : pwArea.containsMouse ? Theme.hover : Theme.raised
           scale: pwArea.pressed ? 0.9 : 1
 

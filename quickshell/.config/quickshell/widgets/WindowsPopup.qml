@@ -82,7 +82,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 196
-    radius: 10
+    radius: Theme.corner(10)
     color: Theme.raised
     clip: true
     visible: root.windows.length > 0
@@ -175,7 +175,7 @@ MorphPanel {
 
           width: listColumn.width
           height: 34
-          radius: 9
+          radius: Theme.corner(9)
           color: isActive ? Theme.accentSoft : rowHover.containsMouse ? Theme.hover : "transparent"
 
           Behavior on color {
@@ -246,7 +246,7 @@ MorphPanel {
             anchors.verticalCenter: parent.verticalCenter
             width: 22
             height: 22
-            radius: 11
+            radius: Theme.corner(11)
             opacity: rowHover.containsMouse || closeHover.containsMouse ? 1 : 0
             color: closeHover.containsMouse ? Theme.crit : "transparent"
 

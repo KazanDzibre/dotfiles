@@ -135,7 +135,7 @@ MorphPanel {
       anchors.verticalCenter: parent.verticalCenter
       width: 36
       height: 20
-      radius: 10
+      radius: Theme.corner(10)
       color: Networking.wifiEnabled ? Theme.accent : Theme.raised
 
       Behavior on color {
@@ -149,7 +149,7 @@ MorphPanel {
         anchors.verticalCenter: parent.verticalCenter
         width: 14
         height: 14
-        radius: 7
+        radius: Theme.corner(7)
         color: Networking.wifiEnabled ? Theme.base : Theme.fgDim
 
         Behavior on x {
@@ -200,7 +200,7 @@ MorphPanel {
     Rectangle {
       width: parent.width
       height: 32
-      radius: 8
+      radius: Theme.corner(8)
       color: Theme.raised
       border.width: 1
       border.color: passwordField.activeFocus ? Theme.accent : "transparent"
@@ -268,7 +268,7 @@ MorphPanel {
         anchors.verticalCenter: parent.verticalCenter
         width: 26
         height: 26
-        radius: 13
+        radius: Theme.corner(13)
         color: "transparent"
 
         Text {
@@ -295,7 +295,7 @@ MorphPanel {
       Rectangle {
         width: 84
         height: 30
-        radius: 8
+        radius: Theme.corner(8)
         color: root.password.length > 0 ? Theme.accent : Theme.raised
 
         Behavior on color {
@@ -324,7 +324,7 @@ MorphPanel {
       Rectangle {
         width: 76
         height: 30
-        radius: 8
+        radius: Theme.corner(8)
         color: cancelHover.containsMouse ? Theme.hover : "transparent"
 
         Text {
@@ -375,7 +375,7 @@ MorphPanel {
 
           width: listColumn.width
           height: 34
-          radius: 9
+          radius: Theme.corner(9)
           color: modelData.connected ? Theme.accentSoft : rowHover.containsMouse ? Theme.hover : "transparent"
 
           Behavior on color {

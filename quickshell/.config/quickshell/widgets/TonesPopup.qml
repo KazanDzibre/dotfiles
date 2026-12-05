@@ -69,8 +69,7 @@ MorphPanel {
 
         width: root.tileWidth
         height: root.tileHeight
-        radius: 10
-
+        radius: Theme.corner(10)
         color: sounding ? Theme.accentSoft : hover.containsMouse ? Theme.hover : Theme.raised
 
         Behavior on color {
@@ -219,7 +218,7 @@ MorphPanel {
 
           width: chipLabel.implicitWidth + 18
           height: 24
-          radius: 12
+          radius: Theme.corner(12)
           color: chipHover.containsMouse ? (isStop ? Qt.rgba(Theme.crit.r, Theme.crit.g, Theme.crit.b, 0.2) : Theme.accentSoft) : Theme.raised
 
           Behavior on color {
@@ -256,7 +255,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: Tones.active ? 30 : 0
-    radius: 9
+    radius: Theme.corner(9)
     clip: true
     visible: height > 0
 
