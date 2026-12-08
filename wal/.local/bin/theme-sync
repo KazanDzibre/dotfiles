@@ -233,8 +233,29 @@ def hyprland():
     cursor = "{CURSOR_NEON}",
 }}
 """)
+        # The same for hyprland.conf (Ubuntu, Hyprland 0.53), which sources it
+        # after its own look so these win.
+        write(CACHE / "hypr-skin.conf", f"""# theme-sync: the Neon skin's window look. Generated; do not edit.
+general {{
+    col.active_border = rgba({bare(N_CYAN)}ee) rgba({bare(N_HOT)}ee) 45deg
+    col.inactive_border = rgba({bare(N_BORDER)}cc)
+}}
+decoration {{
+    rounding = 3
+}}
+group {{
+    col.border_active = rgba({bare(N_CYAN)}ff)
+    col.border_inactive = rgba({bare(N_BORDER)}cc)
+    groupbar {{
+        col.active = rgba({bare(N_CYAN)}ff)
+        col.inactive = rgba({bare(N_RAISED)}ff)
+    }}
+}}
+""")
         run("hyprctl", "reload")
         return
+    # Glass: hyprland.conf's own values (the wallpaper colours) stand.
+    write(CACHE / "hypr-skin.conf", "# theme-sync: the Glass skin keeps hyprland.conf's own look.\n")
     write(CACHE / "hypr-colors.lua", f"""return {{
     active_a = "rgba({bare(ACCENT)}ee)",
     active_b = "rgba({bare(mix(ACCENT, FG, 0.45))}ee)",
@@ -328,6 +349,8 @@ def starship():
 
 
 def kitty():
+    if not shutil.which("kitty"):
+        return
     conf = CONFIG / "kitty/kitty.conf"
     line = f"include {CACHE}/colors-kitty.conf\n"
     if not conf.exists() or line not in conf.read_text():
@@ -338,6 +361,10 @@ def kitty():
 
 def rofi():
     conf = CONFIG / "rofi/config.rasi"
+    # Ubuntu stows its own config.rasi (rofi/), with a layout and its own
+    # pywal @theme: that one is left alone rather than replaced.
+    if conf.exists() and "@theme" in conf.read_text():
+        return
     want = f'@import "{CACHE}/colors-rofi-dark.rasi"\n'
     if conf.read_text() != want:
         edit_in_place(conf, want)
@@ -383,6 +410,10 @@ def gtk_value(name):
 
 
 def gtk():
+    # Built on the Breeze palette KDE leaves in gtk-3.0/colors.css (Arch). Without
+    # it (Ubuntu) GTK keeps its own theme; ~/.config/gtk-4.0 is a stow link there.
+    if not (CONFIG / "gtk-3.0/colors.css").exists():
+        return
     names = re.findall(r"@define-color\s+(\S+)", (CONFIG / "gtk-3.0/colors.css").read_text())
     defs = {n: gtk_value(n) for n in names}
     defs.update({
@@ -416,6 +447,9 @@ def gtk():
 
 
 def kde():
+    if not shutil.which("plasma-apply-colorscheme"):
+        return
+
     def group(title, bg, alt, fg, inactive):
         return f"""[Colors:{title}]
 BackgroundAlternate={plain_rgb(alt)}
@@ -460,6 +494,10 @@ ForegroundVisited={plain_rgb(mix(ACCENT, FG, 0.4))}
 
 def vscode():
     path = CONFIG / "Code/User/settings.json"
+    # VS Code writes this file the first time a setting is changed; until then
+    # there is nothing to add the colours to.
+    if not path.exists():
+        return
     colors = {
         "editor.background": BG, "editor.foreground": FG, "editorLineNumber.foreground": DIM,
         "editorLineNumber.activeForeground": ACCENT, "editorCursor.foreground": ACCENT,
@@ -829,14 +867,20 @@ def neon_cursor(colour):
 
 def cursor():
     # Neon wears the recoloured cursor; Glass the original. Hyprland is told
-    # now (setcursor); hyprland.lua reads `cursor` from hypr-colors.lua at
-    # login, and GTK apps take gsettings.
+    # now (setcursor); at login hyprland.lua reads `cursor` from
+    # hypr-colors.lua and hyprland.conf sources hypr-skin-cursor.conf, and GTK
+    # apps take gsettings.
     name = CURSOR_NEON if NEON and neon_cursor(N_CYAN) else CURSOR_BASE
     if NEON and name == CURSOR_NEON:
         # A new colour rebuilt the theme under the same name: going via the
         # original makes Hyprland drop its cached images and load the new.
         run("hyprctl", "setcursor", CURSOR_BASE, str(CURSOR_SIZE))
     run("hyprctl", "setcursor", name, str(CURSOR_SIZE))
+    # hyprland.conf's next login: the cursor actually built, so never a missing
+    # theme.
+    write(CACHE / "hypr-skin-cursor.conf",
+          f"# theme-sync: the skin's cursor. Generated; do not edit.\n"
+          f"env = XCURSOR_THEME,{name}\nenv = HYPRCURSOR_THEME,{name}\n")
     if shutil.which("gsettings"):
         run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", name)
 
