@@ -144,6 +144,16 @@ Scope {
             maxWidth: windowTitle.maxWidth
           }
         }
+
+        // `qs ipc call panel open switcher`, for a key bind. ("windows" is
+        // the control center's own window list.)
+        Connections {
+          target: Moments
+          function onPopupRequested(name, screenName) {
+            if (name === "switcher" && bar.screen.name === screenName && windowTitle.present)
+              switcher.toggle();
+          }
+        }
       }
 
       // SUPER+Tab: every workspace on this screen, side by side.
