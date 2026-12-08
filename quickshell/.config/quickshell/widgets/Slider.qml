@@ -67,6 +67,7 @@ Item {
       }
 
       Text {
+        renderType: Theme.textRender
         visible: root.pill && root.readout !== ""
         anchors.left: parent.left
         anchors.leftMargin: 11

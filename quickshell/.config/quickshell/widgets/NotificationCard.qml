@@ -21,7 +21,7 @@ Rectangle {
   height: implicitHeight
 
   radius: Skin.neon ? 0 : standalone ? 14 : 9
-  color: standalone ? (Skin.neon ? "transparent" : Theme.island) : hover.containsMouse ? Theme.hover : "transparent"
+  color: standalone ? (Skin.neon ? "transparent" : Theme.glassPanel) : hover.containsMouse ? Theme.hover : "transparent"
   border.width: standalone && !Skin.neon ? 1 : 0
   border.color: Theme.border
 
@@ -79,6 +79,7 @@ Rectangle {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.top: parent.top
       anchors.left: parent.left
       visible: layout.iconSource === ""
@@ -103,6 +104,7 @@ Rectangle {
         height: 14
 
         Text {
+          renderType: Theme.textRender
           anchors.left: parent.left
           width: parent.width - (ageLabel.visible ? ageLabel.width + 8 : 0)
           text: root.notification.appName
@@ -116,6 +118,7 @@ Rectangle {
         }
 
         Text {
+          renderType: Theme.textRender
           id: ageLabel
           anchors.right: parent.right
           visible: root.showAge
@@ -128,6 +131,7 @@ Rectangle {
       }
 
       Text {
+        renderType: Theme.textRender
         width: parent.width
         visible: root.notification.summary.length > 0
         text: root.notification.summary
@@ -142,6 +146,7 @@ Rectangle {
       }
 
       Text {
+        renderType: Theme.textRender
         width: parent.width
         visible: root.notification.body.length > 0
         text: root.notification.body
@@ -182,6 +187,7 @@ Rectangle {
             }
 
             Text {
+              renderType: Theme.textRender
               id: actionLabel
               anchors.centerIn: parent
               width: parent.width - 16
@@ -228,6 +234,7 @@ Rectangle {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.centerIn: parent
       text: Icons.close
       font.family: Theme.iconFamily

@@ -35,6 +35,7 @@ MorphPanel {
     height: 22
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "CLIPBOARD"
@@ -52,6 +53,7 @@ MorphPanel {
       spacing: 8
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: Clipboard.count + " kept"
         font.family: Theme.textFamily
@@ -69,6 +71,7 @@ MorphPanel {
         color: clearHover.containsMouse ? Theme.crit : "transparent"
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: Icons.clearAll
           font.family: Theme.iconFamily
@@ -104,6 +107,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.leftMargin: 9
       anchors.verticalCenter: parent.verticalCenter
@@ -114,6 +118,7 @@ MorphPanel {
     }
 
     TextInput {
+      renderType: Theme.textRender
       id: searchField
 
       anchors.fill: parent
@@ -141,6 +146,7 @@ MorphPanel {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         visible: searchField.text.length === 0
         text: "Search history…"
@@ -208,6 +214,7 @@ MorphPanel {
 
           // Position in history — the top entry is what a plain paste gives you.
           Text {
+            renderType: Theme.textRender
             id: indexLabel
             anchors.left: parent.left
             anchors.leftMargin: 9
@@ -241,6 +248,7 @@ MorphPanel {
               border.color: Theme.border
             }
             Text {
+              renderType: Theme.textRender
               anchors.centerIn: parent
               visible: row.info.type === "link" || row.info.type === "file"
               text: row.info.type === "link" ? Icons.web : Icons.appFiles
@@ -251,6 +259,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             anchors.left: kindMark.right
             anchors.leftMargin: kindMark.visible ? 8 : 0
             anchors.right: badge.left
@@ -268,6 +277,7 @@ MorphPanel {
           // Multi-line clippings are flattened in the preview, so say how much
           // is actually there.
           Text {
+            renderType: Theme.textRender
             id: badge
             anchors.right: removeButton.left
             anchors.rightMargin: 6
@@ -299,6 +309,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               anchors.centerIn: parent
               text: Icons.close
               font.family: Theme.iconFamily
@@ -333,6 +344,7 @@ MorphPanel {
 
   // ------------------------------------------------------------ empty states
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: Clipboard.count === 0
     text: "Nothing copied yet."
@@ -343,6 +355,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: Clipboard.count > 0 && root.results.length === 0
     text: "No matches."

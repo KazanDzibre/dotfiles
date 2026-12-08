@@ -22,6 +22,7 @@ MorphPanel {
     height: 20
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "FREQUENCIES"
@@ -34,6 +35,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       text: Tones.active ? Tones.playing + " Hz" : "silent"
@@ -96,6 +98,7 @@ MorphPanel {
           spacing: 1
 
           Text {
+            renderType: Theme.textRender
             text: tile.modelData.hz + " Hz"
             font.family: Theme.textFamily
             font.features: Theme.tabular
@@ -111,6 +114,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             width: parent.width
             text: tile.modelData.name
             elide: Text.ElideRight
@@ -145,6 +149,7 @@ MorphPanel {
     spacing: 10
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       width: 20
       horizontalAlignment: Text.AlignHCenter
@@ -182,6 +187,7 @@ MorphPanel {
     height: 30
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: Icons.timer
@@ -191,6 +197,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.leftMargin: 26
       anchors.verticalCenter: parent.verticalCenter
@@ -228,6 +235,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             id: chipLabel
             anchors.centerIn: parent
             text: chip.isStop ? "Stop timer" : chip.modelData + " min"
@@ -278,6 +286,7 @@ MorphPanel {
       spacing: 7
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: Icons.stop
         font.family: Theme.iconFamily
@@ -292,6 +301,7 @@ MorphPanel {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: Tones.active ? "Stop " + Tones.nameFor(Tones.playing) : "Stop"
         font.family: Theme.textFamily

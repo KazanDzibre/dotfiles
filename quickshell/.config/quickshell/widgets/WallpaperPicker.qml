@@ -724,6 +724,7 @@ PanelWindow {
             border.color: card.live
 
             Text {
+              renderType: Theme.textRender
               id: liveText
               anchors.centerIn: parent
               text: "● LIVE"
@@ -799,6 +800,7 @@ PanelWindow {
 
           // Neon: each swatch carries its hex code.
           Text {
+            renderType: Theme.textRender
             visible: Skin.neon
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height + 6
@@ -885,6 +887,7 @@ PanelWindow {
 
     // Glass: whether the front card is in the Neon skin's set, and the key.
     Text {
+      renderType: Theme.textRender
       visible: !Skin.neon && root.count > 0 && root.opened
       anchors.horizontalCenter: deck.horizontalCenter
       anchors.top: deck.bottom
@@ -985,6 +988,7 @@ PanelWindow {
         }
       }
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: Wallpaper.neonFiles.length === 0 ? "NEON SET EMPTY // SHOWING ALL" : "WALLPAPER // NEON SET"
         color: Theme.neonHazard
@@ -993,6 +997,7 @@ PanelWindow {
         font.letterSpacing: 3
       }
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: String(root.selected + 1).padStart(2, "0") + " / " + String(root.count).padStart(2, "0")
         color: root.selInfo
@@ -1018,6 +1023,7 @@ PanelWindow {
       }
 
       Text {
+        renderType: Theme.textRender
         x: -2
         text: parent.name
         color: root.selLive
@@ -1025,6 +1031,7 @@ PanelWindow {
         font: nameText.font
       }
       Text {
+        renderType: Theme.textRender
         x: 2
         text: parent.name
         color: root.selInfo
@@ -1032,6 +1039,7 @@ PanelWindow {
         font: nameText.font
       }
       Text {
+        renderType: Theme.textRender
         id: nameText
         text: parent.name
         color: Theme.fg
@@ -1044,6 +1052,7 @@ PanelWindow {
 
     // Keys, at the bottom of the screen.
     Text {
+      renderType: Theme.textRender
       visible: Skin.neon && root.count > 0
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
@@ -1057,6 +1066,7 @@ PanelWindow {
 
     // Shown only until the first scan lands.
     Text {
+      renderType: Theme.textRender
       anchors.centerIn: deck
       visible: root.count === 0
       text: Wallpaper.scanning ? "Preparing previews…" : "No images in " + Wallpaper.folder

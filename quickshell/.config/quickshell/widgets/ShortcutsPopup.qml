@@ -67,6 +67,7 @@ MorphPanel {
             topPadding: index === 0 ? 0 : 10
 
             Text {
+              renderType: Theme.textRender
               text: section.modelData.title
               font.family: Theme.textFamily
               font.features: Theme.tabular
@@ -98,6 +99,7 @@ MorphPanel {
                   color: Theme.raised
 
                   Text {
+                    renderType: Theme.textRender
                     id: chipText
                     anchors.centerIn: parent
                     text: line.modelData[0]
@@ -110,6 +112,7 @@ MorphPanel {
                 }
 
                 Text {
+                  renderType: Theme.textRender
                   anchors.left: parent.left
                   anchors.leftMargin: 150
                   anchors.right: parent.right

@@ -15,7 +15,9 @@ Rectangle {
   // Set false to fade the island out; it leaves the layout once fully hidden.
   property bool shown: true
 
-  implicitWidth: layout.implicitWidth + padding * 2
+  // Neon: room beside a side bar, so it doesn't touch the content.
+  readonly property int edgeRoom: Skin.neon && (neonEdge === "left" || neonEdge === "right") ? 4 : 0
+  implicitWidth: layout.implicitWidth + padding * 2 + edgeRoom
   implicitHeight: Theme.islandHeight
   radius: Skin.neon ? 0 : height / 2
 
@@ -31,7 +33,9 @@ Rectangle {
 
   color: Skin.neon ? "transparent" : hover.hovered ? Qt.tint(Theme.island, Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.07)) : Theme.island
   border.width: Skin.neon ? 0 : 1
-  border.color: Qt.rgba(rimTone.r, rimTone.g, rimTone.b, (Theme.isLight ? 0.12 : 0.16) + (hover.hovered ? 0.06 : 0))
+  // Light mode: the edge of the glass catching the light, white all round;
+  // the faint dark halo below still holds the pill's shape on a pale wallpaper.
+  border.color: Theme.isLight ? Qt.rgba(1, 1, 1, 0.42 + (hover.hovered ? 0.18 : 0)) : Qt.rgba(1, 1, 1, 0.16 + (hover.hovered ? 0.06 : 0))
 
   GlassSheen {
     radius: root.radius
@@ -49,21 +53,21 @@ Rectangle {
     z: -1
 
     Repeater {
-      model: [[2, 0.3], [4, 0.14], [7, 0.06]]
+      // One-pixel rings fading out evenly: a glow, not a second outline.
+      model: [[1, 0.22], [2, 0.13], [3, 0.08], [4, 0.05], [5, 0.03], [6, 0.015]]
 
       delegate: CutShape {
         required property var modelData
         cut: 8
         grow: modelData[0]
         stroke: Qt.rgba(root.neonColor.r, root.neonColor.g, root.neonColor.b, modelData[1] * (hover.hovered ? 1.6 : 1))
-        strokeWidth: 1.5
       }
     }
 
     CutShape {
       cut: 8
       fill: hover.hovered ? Qt.rgba(0.05, 0.08, 0.13, 0.92) : Theme.island
-      stroke: Qt.rgba(root.neonColor.r, root.neonColor.g, root.neonColor.b, 0.28)
+      stroke: Qt.rgba(root.neonColor.r, root.neonColor.g, root.neonColor.b, hover.hovered ? 0.7 : 0.5)
     }
 
     Rectangle {
@@ -74,21 +78,20 @@ Rectangle {
       height: 1
       color: Qt.rgba(root.neonColor.r, root.neonColor.g, root.neonColor.b, 0.75)
     }
-    Rectangle {
-      visible: root.neonEdge === "left"
-      x: 0
-      y: 8
-      width: 3
-      height: parent.height - 8
-      color: root.neonColor
-    }
-    Rectangle {
-      visible: root.neonEdge === "right"
-      x: parent.width - 3
-      y: 0
-      width: 3
-      height: parent.height - 8
-      color: root.neonColor
+    // A side bar: a 2px tube inset from the edge, clear of the cut corner,
+    // with a soft glow either side of it.
+    Repeater {
+      model: root.neonEdge === "left" || root.neonEdge === "right" ? [[6, 0.1], [4, 0.22], [2, 1]] : []
+
+      delegate: Rectangle {
+        required property var modelData
+        readonly property real mid: root.neonEdge === "left" ? 4 : parent.width - 4
+        x: Math.round(mid - modelData[0] / 2)
+        y: root.neonEdge === "left" ? 8 : 4
+        width: modelData[0]
+        height: parent.height - 12
+        color: Qt.rgba(root.neonColor.r, root.neonColor.g, root.neonColor.b, modelData[1] * (hover.hovered && modelData[1] < 1 ? 1.6 : 1))
+      }
     }
 
     CutShape {
@@ -205,7 +208,9 @@ Rectangle {
 
     Row {
       id: layout
-      anchors.centerIn: parent
+      // Centred, but on whole pixels: half a pixel blurs every glyph and icon.
+      x: Math.round((parent.width - width + (root.neonEdge === "left" ? root.edgeRoom : -root.edgeRoom)) / 2)
+      y: Math.round((parent.height - height) / 2)
       spacing: root.spacing
     }
   }

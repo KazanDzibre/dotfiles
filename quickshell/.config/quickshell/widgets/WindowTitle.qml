@@ -97,6 +97,7 @@ Row {
   }
 
   Text {
+    renderType: Theme.textRender
     anchors.verticalCenter: parent.verticalCenter
     visible: root.iconUrl === ""
     text: Icons.forClass(root.shownClass)
@@ -106,6 +107,7 @@ Row {
   }
 
   Text {
+    renderType: Theme.textRender
     anchors.verticalCenter: parent.verticalCenter
     text: root.shownTitle
     font.family: Theme.textFamily

@@ -63,6 +63,7 @@ MorphPanel {
       spacing: 6
 
       Text {
+        renderType: Theme.textRender
         anchors.horizontalCenter: parent.horizontalCenter
         text: launcher.glyph
         font.family: Theme.iconFamily
@@ -70,6 +71,7 @@ MorphPanel {
         color: launcher.lit || launchArea.containsMouse ? Theme.accent : Theme.fg
       }
       Text {
+        renderType: Theme.textRender
         anchors.horizontalCenter: parent.horizontalCenter
         text: launcher.label
         font.family: Theme.textFamily
@@ -90,6 +92,7 @@ MorphPanel {
       color: Theme.accent
 
       Text {
+        renderType: Theme.textRender
         id: badgeText
         anchors.centerIn: parent
         text: launcher.badge > 99 ? "99+" : launcher.badge
@@ -112,6 +115,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     text: "APPS & TOOLS"
     font.family: Theme.textFamily
     font.features: Theme.tabular

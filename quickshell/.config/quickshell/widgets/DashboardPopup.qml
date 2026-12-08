@@ -45,6 +45,7 @@ MorphPanel {
     height: 26
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "DASHBOARD"
@@ -69,6 +70,7 @@ MorphPanel {
         color: refreshHover.containsMouse ? Theme.hover : "transparent"
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: Icons.refresh
           font.family: Theme.iconFamily
@@ -144,6 +146,7 @@ MorphPanel {
           spacing: 7
 
           Text {
+            renderType: Theme.textRender
             anchors.verticalCenter: parent.verticalCenter
             text: tab.modelData.glyph
             font.family: Theme.iconFamily
@@ -152,6 +155,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             anchors.verticalCenter: parent.verticalCenter
             text: tab.modelData.label
             font.family: Theme.textFamily
@@ -223,6 +227,7 @@ MorphPanel {
               spacing: 2
 
               Text {
+                renderType: Theme.textRender
                 width: parent.width
                 text: quote.modelData.symbol
                 elide: Text.ElideRight
@@ -234,6 +239,7 @@ MorphPanel {
               }
 
               Text {
+                renderType: Theme.textRender
                 width: parent.width
                 text: quote.failed ? "unavailable" : quote.modelData.name
                 elide: Text.ElideRight
@@ -261,6 +267,7 @@ MorphPanel {
               spacing: 2
 
               Text {
+                renderType: Theme.textRender
                 width: parent.width
                 horizontalAlignment: Text.AlignRight
                 text: quote.failed ? "—" : Dashboard.formatPrice(quote.modelData.price)
@@ -278,6 +285,7 @@ MorphPanel {
                 visible: !quote.failed
 
                 Text {
+                  renderType: Theme.textRender
                   anchors.verticalCenter: parent.verticalCenter
                   text: quote.change > 0 ? Icons.trendUp : quote.change < 0 ? Icons.trendDown : ""
                   font.family: Theme.iconFamily
@@ -286,6 +294,7 @@ MorphPanel {
                 }
 
                 Text {
+                  renderType: Theme.textRender
                   anchors.verticalCenter: parent.verticalCenter
                   text: (quote.change >= 0 ? "+" : "") + quote.change.toFixed(2) + "%"
                   font.family: Theme.textFamily
@@ -307,6 +316,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           width: parent.width
           visible: Dashboard.stocks.length === 0
           text: Dashboard.loadingStocks ? "Fetching quotes…" : Dashboard.stocksError.length > 0 ? Dashboard.stocksError : "No symbols configured."
@@ -363,6 +373,7 @@ MorphPanel {
               spacing: 3
 
               Text {
+                renderType: Theme.textRender
                 width: parent.width
                 text: story.modelData.title
                 wrapMode: Text.WordWrap
@@ -378,6 +389,7 @@ MorphPanel {
                 spacing: 6
 
                 Text {
+                  renderType: Theme.textRender
                   text: story.modelData.source
                   font.family: Theme.textFamily
                   font.features: Theme.tabular
@@ -386,6 +398,7 @@ MorphPanel {
                 }
 
                 Text {
+                  renderType: Theme.textRender
                   visible: Dashboard.relativeDate(story.modelData.date).length > 0
                   text: "·  " + Dashboard.relativeDate(story.modelData.date)
                   font.family: Theme.textFamily
@@ -407,6 +420,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           width: parent.width
           visible: Dashboard.news.length === 0
           text: Dashboard.loadingNews ? "Fetching headlines…" : Dashboard.newsError.length > 0 ? Dashboard.newsError : "No feeds configured."
@@ -455,6 +469,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               id: chipLabel
               anchors.centerIn: parent
               text: chip.modelData.label
@@ -523,6 +538,7 @@ MorphPanel {
                 spacing: 4
 
                 Text {
+                  renderType: Theme.textRender
                   width: parent.width
                   text: post.modelData.title
                   wrapMode: Text.WordWrap
@@ -539,6 +555,7 @@ MorphPanel {
                   spacing: 6
 
                   Text {
+                    renderType: Theme.textRender
                     anchors.verticalCenter: parent.verticalCenter
                     text: post.modelData.source
                     elide: Text.ElideRight
@@ -549,6 +566,7 @@ MorphPanel {
                   }
 
                   Text {
+                    renderType: Theme.textRender
                     anchors.verticalCenter: parent.verticalCenter
                     visible: Dashboard.relativeDate(post.modelData.date).length > 0
                     text: "·  " + Dashboard.relativeDate(post.modelData.date)
@@ -572,6 +590,7 @@ MorphPanel {
                       color: Theme.accentSoft
 
                       Text {
+                        renderType: Theme.textRender
                         id: badge
                         anchors.centerIn: parent
                         text: parent.modelData
@@ -596,6 +615,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             width: parent.width
             visible: Dashboard.devFiltered.length === 0
             text: Dashboard.loadingDev ? "Fetching tech headlines…" : Dashboard.devError.length > 0 ? Dashboard.devError : Dashboard.dev.length > 0 ? "Nothing tagged with that yet." : "No feeds configured."

@@ -221,6 +221,7 @@ Scope {
           onTapped: Skin.next()
 
           Text {
+            renderType: Theme.textRender
             text: Icons.palette
             font.family: Theme.iconFamily
             font.pixelSize: Theme.iconSize + 2

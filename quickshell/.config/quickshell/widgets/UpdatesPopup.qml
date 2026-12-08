@@ -39,6 +39,7 @@ MorphPanel {
     height: 24
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "UPDATES"
@@ -56,6 +57,7 @@ MorphPanel {
       spacing: 8
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         visible: Updates.count > 0
         text: Updates.hasAur ? Updates.repo.length + " repo  ·  " + Updates.aur.length + " AUR" : Updates.repo.length + " packages"
@@ -73,6 +75,7 @@ MorphPanel {
         color: refreshHover.containsMouse ? Theme.hover : "transparent"
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: Icons.refresh
           font.family: Theme.iconFamily
@@ -101,6 +104,7 @@ MorphPanel {
 
   // ------------------------------------------------------------ empty states
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: !Updates.checkedOnce
     text: "Checking for updates…"
@@ -116,6 +120,7 @@ MorphPanel {
     visible: Updates.checkedOnce && Updates.count === 0
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       text: Icons.upToDate
       font.family: Theme.iconFamily
@@ -124,6 +129,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       text: "Everything is up to date."
       font.family: Theme.textFamily
@@ -167,6 +173,7 @@ MorphPanel {
             spacing: 0
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               text: pkg.modelData.name
               elide: Text.ElideRight
@@ -177,6 +184,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               visible: pkg.modelData.to.length > 0
               text: pkg.modelData.from + "  →  " + pkg.modelData.to + (pkg.modelData.age ? "   ·   " + pkg.modelData.age + " old" : "")
@@ -201,6 +209,7 @@ MorphPanel {
             color: Theme.accentSoft
 
             Text {
+              renderType: Theme.textRender
               anchors.centerIn: parent
               text: "AUR"
               font.family: Theme.textFamily
@@ -234,6 +243,7 @@ MorphPanel {
       spacing: 7
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: Icons.download
         font.family: Theme.iconFamily
@@ -242,6 +252,7 @@ MorphPanel {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: "Install " + Updates.count + " update" + (Updates.count === 1 ? "" : "s")
         font.family: Theme.textFamily

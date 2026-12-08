@@ -297,9 +297,21 @@ PanelWindow {
     radius: Skin.neon ? 0 : Math.min(height / 2, 22)
     clip: true
 
-    color: Skin.neon ? "transparent" : Theme.island
+    color: Skin.neon ? "transparent" : Theme.glassPanel
     border.width: Skin.neon ? 0 : 1
-    border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.16)
+    // Light mode: a thin dark line outside and a bright one just inside, the
+    // two faces of a pane's edge, so it shows over white pages as well.
+    border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
+
+    Rectangle {
+      visible: Theme.isLight && !Skin.neon
+      anchors.fill: parent
+      anchors.margins: 1
+      radius: Math.max(0, parent.radius - 1)
+      color: "transparent"
+      border.width: 1
+      border.color: Qt.rgba(1, 1, 1, 0.75)
+    }
 
     GlassSheen {
       radius: parent.radius
@@ -391,6 +403,7 @@ PanelWindow {
         spacing: 4
 
         Text {
+          renderType: Theme.textRender
           anchors.verticalCenter: parent.verticalCenter
           text: Icons.chevronLeft
           font.family: Theme.iconFamily
@@ -409,6 +422,7 @@ PanelWindow {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.verticalCenter: parent.verticalCenter
           text: "Control center"
           font.family: Theme.textFamily

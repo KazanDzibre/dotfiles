@@ -121,12 +121,13 @@ PanelWindow {
     width: sizeLabel.implicitWidth + 16
     height: 24
     radius: 8
-    color: Theme.island
+    color: Theme.glassPanel
     border.width: 1
     border.color: Theme.border
     visible: root.dragging && root.selW > 1
 
     Text {
+      renderType: Theme.textRender
       id: sizeLabel
       anchors.centerIn: parent
       text: Math.round(root.selW * root.pixelRatio) + " × " + Math.round(root.selH * root.pixelRatio)
@@ -138,6 +139,7 @@ PanelWindow {
   }
 
   Text {
+    renderType: Theme.textRender
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.top: parent.top
     anchors.topMargin: Theme.barHeight + 24

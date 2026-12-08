@@ -66,7 +66,7 @@ PanelWindow {
     anchors.bottom: parent.bottom
 
     radius: Skin.neon ? 0 : 16
-    color: Skin.neon ? "transparent" : Theme.island
+    color: Skin.neon ? "transparent" : Theme.glassPanel
     border.width: Skin.neon ? 0 : 1
     border.color: Theme.border
 
@@ -103,6 +103,7 @@ PanelWindow {
         spacing: 1
 
         Text {
+          renderType: Theme.textRender
           text: "ASSISTANT"
           font.family: Theme.textFamily
           font.features: Theme.tabular
@@ -113,6 +114,7 @@ PanelWindow {
         }
 
         Text {
+          renderType: Theme.textRender
           text: AiChat.provider.label + "  ·  " + AiChat.modelLabel
           font.family: Theme.textFamily
           font.features: Theme.tabular
@@ -136,6 +138,7 @@ PanelWindow {
           color: newHover.containsMouse ? Theme.hover : "transparent"
 
           Text {
+            renderType: Theme.textRender
             anchors.centerIn: parent
             text: Icons.plus
             font.family: Theme.iconFamily
@@ -161,6 +164,7 @@ PanelWindow {
           color: webHover.containsMouse ? Theme.hover : "transparent"
 
           Text {
+            renderType: Theme.textRender
             anchors.centerIn: parent
             text: Icons.web
             font.family: Theme.iconFamily
@@ -188,6 +192,7 @@ PanelWindow {
           color: closeHover.containsMouse ? Theme.crit : "transparent"
 
           Text {
+            renderType: Theme.textRender
             anchors.centerIn: parent
             text: Icons.close
             font.family: Theme.iconFamily
@@ -250,6 +255,7 @@ PanelWindow {
             spacing: 3
 
             Text {
+              renderType: Theme.textRender
               text: bubble.mine ? "You" : "Assistant"
               font.family: Theme.textFamily
               font.features: Theme.tabular
@@ -266,6 +272,7 @@ PanelWindow {
               color: bubble.mine ? Theme.raised : Theme.accentSoft
 
               Text {
+                renderType: Theme.textRender
                 id: body
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -292,6 +299,7 @@ PanelWindow {
           visible: AiChat.streaming
 
           Text {
+            renderType: Theme.textRender
             text: "Assistant"
             font.family: Theme.textFamily
             font.features: Theme.tabular
@@ -308,6 +316,7 @@ PanelWindow {
             color: Theme.accentSoft
 
             Text {
+              renderType: Theme.textRender
               id: streamBody
               anchors.left: parent.left
               anchors.right: parent.right
@@ -331,6 +340,7 @@ PanelWindow {
           visible: AiChat.messages.length === 0 && !AiChat.streaming && AiChat.configured
 
           Text {
+            renderType: Theme.textRender
             width: parent.width
             text: "Ask anything."
             font.family: Theme.textFamily
@@ -350,6 +360,7 @@ PanelWindow {
             spacing: 8
 
             Text {
+              renderType: Theme.textRender
               anchors.verticalCenter: parent.verticalCenter
               text: Icons.key
               font.family: Theme.iconFamily
@@ -358,6 +369,7 @@ PanelWindow {
             }
 
             Text {
+              renderType: Theme.textRender
               anchors.verticalCenter: parent.verticalCenter
               text: "Needs an API key"
               font.family: Theme.textFamily
@@ -369,6 +381,7 @@ PanelWindow {
           }
 
           Text {
+            renderType: Theme.textRender
             width: parent.width
             text: "Unlike the web app, a native chat has no browser session to borrow — it needs a key of its own.\n\nPick a provider and add it to your shell profile:"
             wrapMode: Text.WordWrap
@@ -385,6 +398,7 @@ PanelWindow {
             color: Theme.raised
 
             Text {
+              renderType: Theme.textRender
               id: setup
               anchors.left: parent.left
               anchors.right: parent.right
@@ -399,6 +413,7 @@ PanelWindow {
           }
 
           Text {
+            renderType: Theme.textRender
             width: parent.width
             text: "Put it in ~/.config/fish/config.fish (not your dotfiles repo) and restart the shell. The web app still works from the globe button above."
             wrapMode: Text.WordWrap
@@ -418,6 +433,7 @@ PanelWindow {
           color: Qt.rgba(Theme.crit.r, Theme.crit.g, Theme.crit.b, 0.15)
 
           Text {
+            renderType: Theme.textRender
             id: errorText
             anchors.left: parent.left
             anchors.right: parent.right
@@ -458,6 +474,7 @@ PanelWindow {
       }
 
       TextEdit {
+        renderType: Theme.textRender
         id: input
 
         anchors.left: parent.left
@@ -487,6 +504,7 @@ PanelWindow {
         Keys.onEscapePressed: AiChat.close()
 
         Text {
+          renderType: Theme.textRender
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           visible: input.text.length === 0
@@ -519,6 +537,7 @@ PanelWindow {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: AiChat.streaming ? Icons.stop : Icons.send
           font.family: Theme.iconFamily

@@ -94,6 +94,7 @@ MorphPanel {
     height: 24
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "BLUETOOTH"
@@ -111,6 +112,7 @@ MorphPanel {
       spacing: 8
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         visible: root.scanning
         text: "scanning…"
@@ -179,6 +181,7 @@ MorphPanel {
 
   // ---------------------------------------------------------- adapter states
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: root.adapter === null
     text: "No Bluetooth adapter found."
@@ -190,6 +193,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: root.adapter !== null && !root.poweredOn
     text: "Bluetooth is off."
@@ -247,6 +251,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             anchors.left: parent.left
             anchors.leftMargin: 9
             anchors.verticalCenter: parent.verticalCenter
@@ -268,6 +273,7 @@ MorphPanel {
             spacing: 0
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               text: root.label(deviceRow.modelData)
               elide: Text.ElideRight
@@ -278,6 +284,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               text: root.subtitle(deviceRow.modelData)
               elide: Text.ElideRight
@@ -290,6 +297,7 @@ MorphPanel {
 
           // Spinner while BlueZ works.
           Text {
+            renderType: Theme.textRender
             anchors.right: forgetButton.left
             anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
@@ -328,6 +336,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               anchors.centerIn: parent
               text: Icons.forget
               font.family: Theme.iconFamily
@@ -358,6 +367,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: root.poweredOn && root.devices.length === 0
     text: root.scanning ? "Looking for devices…" : "No devices found."

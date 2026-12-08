@@ -19,6 +19,7 @@ MorphPanel {
     height: 20
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "BRIGHTNESS"
@@ -31,6 +32,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       text: Backlight.brightnessAvailable ? Math.round(Backlight.brightness * 100) + "%" : "unavailable"
@@ -47,6 +49,7 @@ MorphPanel {
     spacing: 10
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       width: 20
       horizontalAlignment: Text.AlignHCenter
@@ -77,6 +80,7 @@ MorphPanel {
     height: 20
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "WARMTH"
@@ -89,6 +93,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       text: !Backlight.temperatureAvailable ? "unavailable" : Backlight.temperature >= Backlight.neutralTemperature ? "off" : Backlight.temperature + "K"
@@ -105,6 +110,7 @@ MorphPanel {
     spacing: 10
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       width: 20
       horizontalAlignment: Text.AlignHCenter
@@ -134,6 +140,7 @@ MorphPanel {
     visible: !Backlight.temperatureAvailable
 
     Text {
+      renderType: Theme.textRender
       anchors.top: parent.top
       text: Icons.alert
       font.family: Theme.iconFamily
@@ -146,6 +153,7 @@ MorphPanel {
       spacing: 2
 
       Text {
+        renderType: Theme.textRender
         width: parent.width
         text: "Warmth needs hyprsunset."
         wrapMode: Text.WordWrap
@@ -156,6 +164,7 @@ MorphPanel {
       }
 
       Text {
+        renderType: Theme.textRender
         width: parent.width
         text: Updates.manager === "apt" ? "Not packaged for Ubuntu; build it from source (github.com/hyprwm/hyprsunset)." : "sudo pacman -S hyprsunset"
         wrapMode: Text.WordWrap

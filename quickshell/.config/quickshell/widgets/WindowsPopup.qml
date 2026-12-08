@@ -56,6 +56,7 @@ MorphPanel {
     height: 20
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "OPEN WINDOWS"
@@ -68,6 +69,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       text: root.windows.length
@@ -117,6 +119,7 @@ MorphPanel {
       visible: !capture.hasContent
 
       Text {
+        renderType: Theme.textRender
         anchors.horizontalCenter: parent.horizontalCenter
         text: Icons.windows
         font.family: Theme.iconFamily
@@ -125,6 +128,7 @@ MorphPanel {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.horizontalCenter: parent.horizontalCenter
         text: "No preview available"
         font.family: Theme.textFamily
@@ -136,6 +140,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     width: parent.width
     horizontalAlignment: Text.AlignHCenter
     visible: root.previewTarget !== null
@@ -197,6 +202,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             anchors.left: parent.left
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
@@ -218,6 +224,7 @@ MorphPanel {
             spacing: 0
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               text: row.modelData.title
               elide: Text.ElideRight
@@ -228,6 +235,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               text: row.workspace >= 0 ? row.modelData.appId + "  ·  workspace " + row.workspace : row.modelData.appId
               elide: Text.ElideRight
@@ -257,6 +265,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               anchors.centerIn: parent
               text: Icons.close
               font.family: Theme.iconFamily
@@ -294,6 +303,7 @@ MorphPanel {
 
   // -------------------------------------------------------------- empty state
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: root.windows.length === 0
     text: "No open windows."

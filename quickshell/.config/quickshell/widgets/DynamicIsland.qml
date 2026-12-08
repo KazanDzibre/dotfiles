@@ -1534,6 +1534,7 @@ PanelWindow {
   }
 
   component Ink: Text {
+    renderType: Theme.textRender
     font.family: Theme.textFamily
     font.features: Theme.tabular
     font.pixelSize: Theme.fontSize
@@ -1704,21 +1705,30 @@ PanelWindow {
     return Theme.neonInfo;
   }
 
+  // Glass: three soft white rings. Neon: one-pixel rings in the edge colour,
+  // fading out evenly (na), the same glow as the bar's pills.
+  readonly property var glassRings: [
+    {
+      d: 1.5,
+      a: 0.09
+    },
+    {
+      d: 3,
+      a: 0.045
+    },
+    {
+      d: 5,
+      a: 0.02
+    }
+  ]
+  readonly property var neonRings: [[1, 0.22], [2, 0.13], [3, 0.08], [4, 0.05], [5, 0.03], [6, 0.015]].map(r => ({
+        d: r[0],
+        a: 0,
+        na: r[1]
+      }))
+
   Repeater {
-    model: [
-      {
-        d: 1.5,
-        a: 0.09
-      },
-      {
-        d: 3,
-        a: 0.045
-      },
-      {
-        d: 5,
-        a: 0.02
-      }
-    ]
+    model: root.neonCut ? root.neonRings : root.glassRings
 
     delegate: Rectangle {
       required property var modelData
@@ -1736,8 +1746,7 @@ PanelWindow {
       CutShape {
         visible: root.neonCut
         cut: root.neonCutSize + modelData.d * 0.42
-        stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, modelData.a * 3.2)
-        strokeWidth: 1.5
+        stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, modelData.na ?? modelData.a * 3.2)
       }
       // Gone while the island is the terminal's shape, which has no halo.
       opacity: root.mode === "term" ? 0 : 1
@@ -1795,7 +1804,7 @@ PanelWindow {
       visible: root.neonCut
       cut: root.neonCutSize
       fill: "#000000"
-      stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, 0.35)
+      stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, 0.55)
     }
     // Open as a card: a neon line along the top as well.
     Rectangle {
@@ -3471,6 +3480,7 @@ PanelWindow {
       }
 
       TextInput {
+        renderType: Theme.textRender
         id: searchField
 
         anchors.left: searchGlyph.right
@@ -4382,6 +4392,7 @@ PanelWindow {
         boundsBehavior: Flickable.StopAtBounds
 
         Text {
+          renderType: Theme.textRender
           id: askBody
           width: parent.width
           wrapMode: Text.Wrap
@@ -4455,12 +4466,35 @@ PanelWindow {
     Layer {
       key: "weather"
 
-      // The sky outside, behind the details.
+      // The sky outside, behind the details. In Neon it is cut to the island's
+      // shape, 2px in, so the corners stay cut and the outline and neon lines
+      // still show round it.
+      Item {
+        id: wxCut
+
+        anchors.fill: parent
+        visible: false
+        layer.enabled: root.neonCut
+
+        CutShape {
+          cut: root.neonCutSize
+          grow: -2
+          fill: "white"
+        }
+      }
+
       WeatherBackdrop {
         anchors.fill: parent
         radius: shape.radius
         code: Weather.code
         night: root.weatherNight
+        layer.enabled: root.neonCut
+        layer.effect: MultiEffect {
+          maskEnabled: true
+          maskSource: wxCut
+          maskThresholdMin: 0.5
+          maskSpreadAtMin: 1
+        }
       }
 
       Item {

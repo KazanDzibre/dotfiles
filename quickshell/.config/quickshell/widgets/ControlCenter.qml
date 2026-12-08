@@ -182,6 +182,7 @@ MorphPanel {
   }
 
   component Label: Text {
+    renderType: Theme.textRender
     font.family: Theme.textFamily
     font.features: Theme.tabular
     font.pixelSize: Theme.fontSize

@@ -300,6 +300,7 @@ PanelWindow {
       }
 
       Text {
+        renderType: Theme.textRender
         id: searchGlyph
         anchors.left: parent.left
         anchors.leftMargin: 18
@@ -311,6 +312,7 @@ PanelWindow {
       }
 
       TextInput {
+        renderType: Theme.textRender
         id: field
         anchors.left: searchGlyph.right
         anchors.leftMargin: 12
@@ -344,6 +346,7 @@ PanelWindow {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.verticalCenter: parent.verticalCenter
           visible: field.text.length === 0
           text: "Type to find a window"
@@ -354,6 +357,7 @@ PanelWindow {
     }
 
     Text {
+      renderType: Theme.textRender
       x: 0
       width: parent.width
       y: root.rowTop + root.cardH + 64
@@ -480,6 +484,7 @@ PanelWindow {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           visible: card.isNew
           text: "+"
@@ -579,6 +584,7 @@ PanelWindow {
               color: closeArea.containsMouse ? "#f0808f" : Qt.rgba(0.02, 0.016, 0.012, 0.85)
 
               Text {
+                renderType: Theme.textRender
                 anchors.centerIn: parent
                 text: "✕"
                 font.pixelSize: 9
@@ -632,6 +638,7 @@ PanelWindow {
           color: AppColors.colorFor(card.app) || Qt.rgba(0.96, 0.94, 0.89, 0.4)
         }
         Text {
+          renderType: Theme.textRender
           anchors.verticalCenter: parent.verticalCenter
           visible: !card.isNew
           text: card.ws ? WorkspaceNumbers.label(card.ws.id) : ""
@@ -642,6 +649,7 @@ PanelWindow {
           color: root.ink
         }
         Text {
+          renderType: Theme.textRender
           anchors.verticalCenter: parent.verticalCenter
           text: card.isNew ? "New workspace" : root.appName(card.app) + (root.slots[card.index] && !root.slots[card.index].local && card.mon ? "  ·  " + card.mon.name : "")
           font.family: Theme.textFamily

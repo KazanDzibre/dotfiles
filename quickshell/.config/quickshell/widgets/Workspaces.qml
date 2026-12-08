@@ -242,6 +242,7 @@ Item {
           }
 
           Text {
+            renderType: Theme.textRender
             anchors.centerIn: parent
             text: root.label(slot.modelData.id)
             color: Skin.neon && !slot.urgent && !slot.focused ? (slot.appHex ? slot.tinted(1) : Theme.fgDim) : root.ink(slot.tone)
@@ -369,6 +370,7 @@ Item {
 
     // The pill covers the active dot, so it carries that number itself.
     Text {
+      renderType: Theme.textRender
       anchors.centerIn: parent
       text: root.activeSlot ? root.label(root.activeSlot.modelData.id) : ""
       color: root.ink(pill.color)

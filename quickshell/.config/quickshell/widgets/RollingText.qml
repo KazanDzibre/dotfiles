@@ -36,6 +36,7 @@ Row {
       clip: true
 
       Text {
+        renderType: Theme.textRender
         id: cur
         text: cell.ch
         font.family: root.family
@@ -46,6 +47,7 @@ Row {
       }
 
       Text {
+        renderType: Theme.textRender
         id: old
         text: cell.shown
         opacity: 0

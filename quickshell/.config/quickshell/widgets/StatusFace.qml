@@ -129,6 +129,7 @@ Item {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: root.percent + "%"
         font.family: Theme.textFamily

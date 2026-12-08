@@ -118,6 +118,7 @@ MorphPanel {
     height: 24
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "WI-FI"
@@ -170,6 +171,7 @@ MorphPanel {
 
   // ------------------------------------------------------------- radio is off
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: !Networking.wifiEnabled
     text: Networking.wifiHardwareEnabled ? "Wi-Fi is off." : "Wi-Fi is blocked by the hardware switch."
@@ -187,6 +189,7 @@ MorphPanel {
     visible: root.pendingNetwork !== null
 
     Text {
+      renderType: Theme.textRender
       width: parent.width
       text: root.pendingNetwork ? root.pendingNetwork.name : ""
       elide: Text.ElideRight
@@ -212,6 +215,7 @@ MorphPanel {
       }
 
       TextInput {
+        renderType: Theme.textRender
         id: passwordField
 
         anchors.fill: parent
@@ -247,6 +251,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.verticalCenter: parent.verticalCenter
           visible: passwordField.text.length === 0
           text: "Password"
@@ -272,6 +277,7 @@ MorphPanel {
         color: "transparent"
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: revealButton.revealed ? Icons.eyeHide : Icons.eyeShow
           font.family: Theme.iconFamily
@@ -305,6 +311,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: "Connect"
           font.family: Theme.textFamily
@@ -328,6 +335,7 @@ MorphPanel {
         color: cancelHover.containsMouse ? Theme.hover : "transparent"
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: "Cancel"
           font.family: Theme.textFamily
@@ -385,6 +393,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             id: strengthIcon
             anchors.left: parent.left
             anchors.leftMargin: 9
@@ -404,6 +413,7 @@ MorphPanel {
             spacing: 0
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               text: netRow.modelData.name
               elide: Text.ElideRight
@@ -414,6 +424,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               width: parent.width
               visible: netRow.busy || netRow.modelData.connected || netRow.modelData.known
               text: netRow.busy ? "Connecting…" : netRow.modelData.connected ? "Connected" : "Saved"
@@ -426,6 +437,7 @@ MorphPanel {
 
           // Lock badge for anything that isn't an open network.
           Text {
+            renderType: Theme.textRender
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
@@ -438,6 +450,7 @@ MorphPanel {
 
           // Spinner while NetworkManager works.
           Text {
+            renderType: Theme.textRender
             id: spinner
             anchors.right: parent.right
             anchors.rightMargin: 10
@@ -470,6 +483,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: Networking.wifiEnabled && root.pendingNetwork === null && root.networks.length === 0
     text: "Scanning…"
@@ -481,6 +495,7 @@ MorphPanel {
 
   // ------------------------------------------------------------------ errors
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: root.errorText.length > 0
     text: root.errorText

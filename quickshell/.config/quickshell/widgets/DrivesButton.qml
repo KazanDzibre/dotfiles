@@ -18,6 +18,7 @@ Item {
     spacing: 4
 
     Text {
+      renderType: Theme.textRender
       id: glyph
 
       property real pulse: 1
@@ -53,6 +54,7 @@ Item {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       visible: Drives.drives.length > 1
       text: Drives.drives.length

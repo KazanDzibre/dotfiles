@@ -20,21 +20,20 @@ Item {
   enabled: false
 
   Repeater {
-    model: root.glow ? [[2, 0.26], [4, 0.12], [7, 0.05]] : []
+    model: root.glow ? [[1, 0.22], [2, 0.14], [3, 0.09], [4, 0.06], [6, 0.035], [8, 0.015]] : []
 
     delegate: CutShape {
       required property var modelData
       cut: root.cut
       grow: modelData[0]
       stroke: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, modelData[1])
-      strokeWidth: 1.5
     }
   }
 
   CutShape {
     cut: root.cut
     fill: root.fill
-    stroke: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.35)
+    stroke: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.55)
   }
 
   Rectangle {

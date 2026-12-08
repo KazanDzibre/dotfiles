@@ -49,6 +49,7 @@ Item {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.centerIn: parent
         visible: mouse.containsMouse
         text: Icons.stop
@@ -59,6 +60,7 @@ Item {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       text: Recorder.formatTime(Recorder.seconds)
       font.family: Theme.textFamily

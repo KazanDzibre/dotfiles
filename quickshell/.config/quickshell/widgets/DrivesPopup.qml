@@ -28,6 +28,7 @@ MorphPanel {
     height: 20
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "USB DRIVES"
@@ -40,6 +41,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       text: Drives.drives.length + " connected"
@@ -78,6 +80,7 @@ MorphPanel {
         spacing: 3
 
         Text {
+          renderType: Theme.textRender
           width: parent.width
           text: card.modelData.name
           elide: Text.ElideRight
@@ -89,6 +92,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           width: parent.width
           text: card.modelData.size
           font.family: Theme.textFamily
@@ -116,6 +120,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           width: parent.width
           visible: card.error.length > 0
           text: card.error
@@ -154,6 +159,7 @@ MorphPanel {
           spacing: 4
 
           Text {
+            renderType: Theme.textRender
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.eject
             font.family: Theme.iconFamily
@@ -162,6 +168,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             anchors.verticalCenter: parent.verticalCenter
             text: card.busy ? "Ejecting…" : "Eject"
             font.family: Theme.textFamily
@@ -185,6 +192,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     visible: !Drives.hasDrives
     text: "No USB drives connected."
     font.family: Theme.textFamily

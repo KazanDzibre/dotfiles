@@ -19,6 +19,7 @@ MorphPanel {
     height: 18
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "SYSTEM"
@@ -31,6 +32,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       visible: !SysInfo.ready
@@ -74,6 +76,7 @@ MorphPanel {
     visible: SysInfo.hasTemps
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.bottom: parent.bottom
       text: "THERMALS"
@@ -86,6 +89,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       // The trip point the hottest sensor is being measured against, so the

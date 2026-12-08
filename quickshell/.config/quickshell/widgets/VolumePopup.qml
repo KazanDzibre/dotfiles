@@ -53,6 +53,7 @@ MorphPanel {
 
   // ------------------------------------------------------------------ output
   Text {
+    renderType: Theme.textRender
     text: "OUTPUT"
     font.family: Theme.textFamily
     font.features: Theme.tabular
@@ -67,6 +68,7 @@ MorphPanel {
     height: 22
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       width: parent.width - 46
@@ -79,6 +81,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       text: root.sinkAudio ? Math.round(root.sinkAudio.volume * 100) + "%" : "--"
@@ -109,6 +112,7 @@ MorphPanel {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.centerIn: parent
         text: root.sinkAudio && root.sinkAudio.muted ? Icons.volMute : Icons.volHigh
         font.family: Theme.iconFamily
@@ -176,6 +180,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     text: "APPS"
     font.family: Theme.textFamily
     font.features: Theme.tabular
@@ -217,6 +222,7 @@ MorphPanel {
           }
 
           Text {
+            renderType: Theme.textRender
             anchors.centerIn: parent
             text: appRow.audio && appRow.audio.muted ? Icons.volMute : Icons.volHigh
             font.family: Theme.iconFamily
@@ -243,6 +249,7 @@ MorphPanel {
             height: 16
 
             Text {
+              renderType: Theme.textRender
               anchors.left: parent.left
               anchors.verticalCenter: parent.verticalCenter
               width: parent.width - 40
@@ -255,6 +262,7 @@ MorphPanel {
             }
 
             Text {
+              renderType: Theme.textRender
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               text: appRow.audio ? Math.round(appRow.audio.volume * 100) + "%" : "--"
@@ -285,6 +293,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     text: "MICROPHONE"
     font.family: Theme.textFamily
     font.features: Theme.tabular
@@ -312,6 +321,7 @@ MorphPanel {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.centerIn: parent
         text: root.sourceAudio && root.sourceAudio.muted ? Icons.micOff : Icons.mic
         font.family: Theme.iconFamily
@@ -352,6 +362,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     text: "PLAY THROUGH"
     font.family: Theme.textFamily
     font.features: Theme.tabular
@@ -388,6 +399,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.left: parent.left
           anchors.leftMargin: 9
           anchors.verticalCenter: parent.verticalCenter
@@ -401,6 +413,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.right: parent.right
           anchors.rightMargin: 9
           anchors.verticalCenter: parent.verticalCenter

@@ -15,6 +15,7 @@ MorphPanel {
     height: 24
 
     Text {
+      renderType: Theme.textRender
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text: "NOTIFICATIONS"
@@ -46,6 +47,7 @@ MorphPanel {
         }
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: Notifications.doNotDisturb ? Icons.bellOff : Icons.bell
           font.family: Theme.iconFamily
@@ -72,6 +74,7 @@ MorphPanel {
         color: clearHover.containsMouse ? Theme.crit : "transparent"
 
         Text {
+          renderType: Theme.textRender
           anchors.centerIn: parent
           text: Icons.clearAll
           font.family: Theme.iconFamily
@@ -91,6 +94,7 @@ MorphPanel {
   }
 
   Text {
+    renderType: Theme.textRender
     width: parent.width
     visible: Notifications.doNotDisturb
     text: "Do not disturb is on — notifications are collected here without popping up."
@@ -137,6 +141,7 @@ MorphPanel {
     visible: Notifications.count === 0
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       text: Icons.bellOutline
       font.family: Theme.iconFamily
@@ -145,6 +150,7 @@ MorphPanel {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
       text: "Nothing to see here."
       font.family: Theme.textFamily

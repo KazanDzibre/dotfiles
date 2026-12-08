@@ -27,6 +27,7 @@ Column {
       spacing: 7
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: root.glyph
         font.family: Theme.iconFamily
@@ -41,6 +42,7 @@ Column {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
         font.family: Theme.textFamily
@@ -51,6 +53,7 @@ Column {
     }
 
     Text {
+      renderType: Theme.textRender
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       readonly property string figure: root.readout.length > 0 ? root.readout : Math.round(root.value * 100) + "%"

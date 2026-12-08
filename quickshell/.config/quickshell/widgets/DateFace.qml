@@ -37,6 +37,7 @@ Row {
     spacing: -1
 
     Text {
+      renderType: Theme.textRender
       text: Qt.formatDateTime(root.date, "ddd").toUpperCase()
       font.family: Theme.monoFamily
       font.pixelSize: 8
@@ -45,11 +46,14 @@ Row {
       color: root.accent
     }
     Text {
+      renderType: Theme.textRender
       text: Qt.formatDateTime(root.date, root.skin === "vfd" ? "dd/MM" : "d MMM").toUpperCase()
       font.family: Theme.monoFamily
       font.pixelSize: 9
       font.letterSpacing: 0.8
-      color: root.ghost(root.ink, 0.6)
+      // Neon: the clock's colour, dimmed, rather than grey ink that turned
+      // muddy beside it.
+      color: Skin.neon ? root.ghost(root.accent, 0.62) : root.ghost(root.ink, 0.6)
     }
   }
 
@@ -60,14 +64,16 @@ Row {
     spacing: 4
 
     Text {
+      renderType: Theme.textRender
       anchors.baseline: dayNumber.baseline
       text: Qt.formatDateTime(root.date, "ddd").toUpperCase()
       font.family: Theme.monoFamily
       font.pixelSize: 9
       font.letterSpacing: 1
-      color: root.ghost(root.ink, 0.65)
+      color: Skin.neon ? root.ghost(root.accent, 0.62) : root.ghost(root.ink, 0.65)
     }
     Text {
+      renderType: Theme.textRender
       id: dayNumber
       text: Qt.formatDateTime(root.date, "d")
       font.family: Theme.monoFamily

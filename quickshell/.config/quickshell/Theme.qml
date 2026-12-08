@@ -218,9 +218,15 @@ Singleton {
   // The pills and panels are liquid glass: a thin tint of the base over
   // Hyprland's blur of the wallpaper, with GlassSheen's light on top. (The
   // Dynamic Island doesn't use this; it stays solid black.)
-  readonly property color island: Skin.neon ? Qt.rgba(0.02, 0.024, 0.05, 0.86) : Qt.rgba(base.r, base.g, base.b, isLight ? 0.50 : 0.36)
-  readonly property color raised: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.12 : 0.13)
-  readonly property color hover: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.14 : 0.16)
+  // Light glass is a thin frost, not milk: the wallpaper's colour has to come
+  // through or it reads as plastic. Panels carry paragraphs of dark text, so
+  // they frost a little more than the bar's pills (glassPanel).
+  readonly property color island: Skin.neon ? Qt.rgba(0.02, 0.024, 0.05, 0.86) : Qt.rgba(base.r, base.g, base.b, isLight ? 0.26 : 0.36)
+  readonly property color glassPanel: Skin.neon ? island : Qt.rgba(base.r, base.g, base.b, isLight ? 0.2 : 0.36)
+  // Light mode: tiles and hovers are brighter panes of glass on the frost
+  // (white), not grey ink, which turned a panel full of tiles into a solid slab.
+  readonly property color raised: isLight ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(fg.r, fg.g, fg.b, 0.13)
+  readonly property color hover: isLight ? Qt.rgba(1, 1, 1, 0.52) : Qt.rgba(fg.r, fg.g, fg.b, 0.16)
   readonly property color border: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.13 : 0.09)
   readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, isLight ? 0.16 : 0.20)
 
@@ -252,6 +258,11 @@ Singleton {
   readonly property string iconFamily: Skin.neon ? "Material Symbols Sharp" : "Material Symbols Rounded"
   readonly property string monoFamily: Skin.neon ? "Share Tech Mono" : "FantasqueSansM Nerd Font"
   readonly property var tabular: ({ "tnum": 1 })
+  // How text is drawn, set on every Text in the shell. Neon wants hard,
+  // hinted glyphs snapped to the pixel grid (the font's own hinting, through
+  // fontconfig); Glass keeps Qt's smooth scalable text, which glides when a
+  // pill or the island scales.
+  readonly property int textRender: Skin.neon ? Text.NativeRendering : Text.QtRendering
   // Older name, kept for anything that still asks for it: the icon font.
   readonly property string fontFamily: iconFamily
   readonly property int fontSize: 13

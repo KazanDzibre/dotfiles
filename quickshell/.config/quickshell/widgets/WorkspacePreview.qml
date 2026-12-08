@@ -106,7 +106,7 @@ PanelWindow {
     width: 336
     height: 236
     radius: Skin.neon ? 0 : 20
-    color: Skin.neon ? "transparent" : Theme.island
+    color: Skin.neon ? "transparent" : Theme.glassPanel
     border.width: Skin.neon ? 0 : 1
     border.color: Theme.border
 
@@ -249,6 +249,7 @@ PanelWindow {
       height: 22
 
       Text {
+        renderType: Theme.textRender
         anchors.verticalCenter: parent.verticalCenter
         // Neon reads like the bar's tabs: WS 02.
         text: !root.workspace ? "" : Skin.neon ? "WS " + String(WorkspaceNumbers.label(root.workspace.id)).padStart(2, "0") : "Workspace " + WorkspaceNumbers.label(root.workspace.id)
@@ -260,6 +261,7 @@ PanelWindow {
       }
 
       Text {
+        renderType: Theme.textRender
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         text: {
