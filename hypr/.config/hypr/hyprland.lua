@@ -346,6 +346,9 @@ hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("command -v hyprshutdown >/de
 hl.bind(mainMod .. " + V",         hl.dsp.window.float({ action = "toggle" }))
 -- App search in the island (Spotlight.qml), in place of wofi.
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.global("quickshell:spotlight"))
+-- The window switcher (WindowSwitcher.qml), opened out of the title pill;
+-- press again to close it.
+hl.bind("ALT + Tab",          hl.dsp.exec_cmd("qs ipc call panel open switcher"))
 hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("$HOME/Nuketown/rustystore/rustystore.sh"))
 hl.bind(mainMod .. " + F",         hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
