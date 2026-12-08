@@ -153,6 +153,13 @@ Scope {
             if (name === "switcher" && bar.screen.name === screenName && windowTitle.present)
               switcher.toggle();
           }
+          function onSwitcherStep(dir, screenName) {
+            if (bar.screen.name === screenName)
+              switcher.step(dir);
+          }
+          function onSwitcherCommit() {
+            switcher.commit();
+          }
         }
       }
 

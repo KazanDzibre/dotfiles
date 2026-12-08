@@ -346,9 +346,12 @@ hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("command -v hyprshutdown >/de
 hl.bind(mainMod .. " + V",         hl.dsp.window.float({ action = "toggle" }))
 -- App search in the island (Spotlight.qml), in place of wofi.
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.global("quickshell:spotlight"))
--- The window switcher (WindowSwitcher.qml), opened out of the title pill;
--- press again to close it.
-hl.bind("ALT + Tab",          hl.dsp.exec_cmd("qs ipc call panel open switcher"))
+-- The window switcher (WindowSwitcher.qml): hold Alt, Tab (Shift+Tab back)
+-- steps through windows, letting go of Alt goes to the picked one. The
+-- release bind passes Alt on (non_consuming), so Alt still works in apps.
+hl.bind("ALT + Tab",          hl.dsp.global("quickshell:switcherNext"), { repeating = true })
+hl.bind("ALT + SHIFT + Tab",  hl.dsp.global("quickshell:switcherPrev"), { repeating = true })
+hl.bind("ALT + Alt_L",        hl.dsp.global("quickshell:switcherCommit"), { release = true, non_consuming = true })
 hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("$HOME/Nuketown/rustystore/rustystore.sh"))
 hl.bind(mainMod .. " + F",         hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))

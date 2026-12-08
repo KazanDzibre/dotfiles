@@ -28,6 +28,46 @@ MorphPanel {
 
   readonly property var windows: Array.from(ToplevelManager.toplevels.values)
 
+  // Alt+Tab: while Alt is held, Tab steps the pick through the windows
+  // (Shift+Tab back); letting go of Alt goes to it. Started from a click
+  // instead, nothing is picked and the switcher works by mouse as before.
+  property int selected: -1
+  property bool cycling: false
+  grabKeyboard: cycling
+
+  function step(dir) {
+    const n = root.windows.length;
+    if (n === 0)
+      return;
+    if (!root.cycling || root.selected < 0) {
+      const here = root.windows.indexOf(ToplevelManager.activeToplevel);
+      root.selected = ((here < 0 ? 0 : here) + dir + n) % n;
+      root.cycling = true;
+      if (!root.opened)
+        root.open();
+    } else {
+      root.selected = (root.selected + dir + n) % n;
+    }
+  }
+
+  function commit() {
+    if (!root.cycling)
+      return;
+    const w = root.windows[root.selected];
+    root.cycling = false;
+    root.selected = -1;
+    if (w)
+      w.activate();
+    root.close();
+  }
+
+  onOpenedChanged: {
+    if (!opened) {
+      cycling = false;
+      selected = -1;
+    }
+  }
+
   // The last window closing leaves nothing to show.
   onWindowsChanged: {
     if (windows.length === 0 && opened)
@@ -37,6 +77,16 @@ MorphPanel {
   Item {
     width: parent.width
     height: 22
+
+    // With the keyboard held while cycling: Alt coming up picks (in case
+    // Hyprland's release bind didn't), Escape lets go without switching.
+    focus: root.cycling
+    Keys.onReleased: event => {
+      if (event.key === Qt.Key_Alt || event.key === Qt.Key_Meta)
+        root.commit();
+    }
+    Keys.onEscapePressed: root.close()
+    Keys.onReturnPressed: root.commit()
 
     // Neon: hazard stripes before the label.
     Rectangle {
@@ -125,6 +175,9 @@ MorphPanel {
         required property int index
 
         readonly property bool isActive: modelData === ToplevelManager.activeToplevel
+        // Picked with Alt+Tab, or under the pointer.
+        readonly property bool isPicked: root.selected === index
+        readonly property bool lit: isPicked || (!root.cycling && tileArea.containsMouse)
         readonly property string iconUrl: Icons.themeIconFor(modelData.appId)
 
         property bool arrived: false
@@ -135,8 +188,8 @@ MorphPanel {
         width: root.tileWidth
         height: Skin.neon ? 150 : 136
         radius: Skin.neon ? 0 : 14
-        color: Skin.neon ? "transparent" : tileArea.containsMouse ? Theme.hover : Theme.raised
-        border.width: !Skin.neon && isActive ? 2 : 0
+        color: Skin.neon ? "transparent" : tile.lit ? Theme.hover : Theme.raised
+        border.width: !Skin.neon && (isActive || isPicked) ? 2 : 0
         border.color: Theme.accent
 
         // ------------------------------------------------------ neon tile
@@ -146,7 +199,7 @@ MorphPanel {
 
           // Glow: faint always, full while hovered or active.
           Repeater {
-            model: tileArea.containsMouse || tile.isActive ? [[1, 0.3], [2, 0.16], [3, 0.08], [4, 0.04], [5, 0.02]] : [[1, 0.1], [2, 0.04]]
+            model: tile.lit || (tile.isActive && !root.cycling) ? [[1, 0.3], [2, 0.16], [3, 0.08], [4, 0.04], [5, 0.02]] : [[1, 0.1], [2, 0.04]]
 
             delegate: CutShape {
               required property var modelData
@@ -158,8 +211,8 @@ MorphPanel {
 
           CutShape {
             cut: 10
-            fill: Qt.rgba(tile.neonTone.r, tile.neonTone.g, tile.neonTone.b, tileArea.containsMouse ? 0.1 : tile.isActive ? 0.06 : 0.025)
-            stroke: Qt.rgba(tile.neonTone.r, tile.neonTone.g, tile.neonTone.b, tile.isActive ? 0.95 : tileArea.containsMouse ? 0.85 : 0.45)
+            fill: Qt.rgba(tile.neonTone.r, tile.neonTone.g, tile.neonTone.b, tile.lit ? 0.1 : tile.isActive ? 0.06 : 0.025)
+            stroke: Qt.rgba(tile.neonTone.r, tile.neonTone.g, tile.neonTone.b, tile.lit ? 1 : tile.isActive ? (root.cycling ? 0.6 : 0.95) : 0.45)
           }
 
           // The active window's underline.
@@ -268,7 +321,7 @@ MorphPanel {
             visible: Skin.neon
             anchors.fill: parent
             color: Theme.neonInk
-            opacity: tile.isActive || tileArea.containsMouse ? 0 : 0.35
+            opacity: tile.isActive || tile.lit ? 0 : 0.35
             Behavior on opacity {
               NumberAnimation {
                 duration: Theme.animFast
@@ -303,7 +356,7 @@ MorphPanel {
             y: modelData[1] ? 7 + 92 - len + 2 : 5
             width: len
             height: len
-            opacity: tile.isActive || tileArea.containsMouse ? 1 : 0.5
+            opacity: tile.isActive || tile.lit ? 1 : 0.5
             Rectangle {
               y: parent.modelData[1] ? parent.height - 1.5 : 0
               width: parent.width
@@ -361,7 +414,7 @@ MorphPanel {
             font.family: Skin.neon ? Theme.monoFamily : Theme.textFamily
             font.features: Theme.tabular
             font.pixelSize: Theme.smallSize + 1
-            color: Skin.neon ? (tile.isActive ? Theme.neonLive : tileArea.containsMouse ? Theme.neonInfo : Theme.fg) : Theme.fg
+            color: Skin.neon ? (tile.isActive ? Theme.neonLive : tile.lit ? Theme.neonInfo : Theme.fg) : Theme.fg
           }
         }
 
@@ -408,7 +461,7 @@ MorphPanel {
           width: 22
           height: 22
           radius: Skin.neon ? 0 : 11
-          opacity: tileArea.containsMouse || closeArea.containsMouse ? 1 : 0
+          opacity: (!root.cycling && tileArea.containsMouse) || closeArea.containsMouse ? 1 : 0
           color: closeArea.containsMouse ? Theme.crit : Qt.rgba(0.02, 0.02, 0.02, 0.72)
           border.width: Skin.neon ? 1 : 0
           border.color: Qt.rgba(Theme.crit.r, Theme.crit.g, Theme.crit.b, 0.7)

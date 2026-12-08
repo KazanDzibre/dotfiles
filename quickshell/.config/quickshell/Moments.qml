@@ -37,6 +37,32 @@ Singleton {
   // the island was clicked on.
   signal popupRequested(string name, string screenName)
 
+  // Alt+Tab, held: the window switcher on the focused screen steps through
+  // windows (dir +1 or -1) and, when Alt comes up, goes to the one picked.
+  // Hyprland binds these (hyprland.lua): Alt+Tab, Alt+Shift+Tab and the
+  // release of Alt.
+  signal switcherStep(int dir, string screenName)
+  signal switcherCommit()
+
+  GlobalShortcut {
+    appid: "quickshell"
+    name: "switcherNext"
+    description: "Window switcher: next window (hold Alt)"
+    onPressed: root.switcherStep(1, Hyprland.focusedMonitor?.name ?? "")
+  }
+  GlobalShortcut {
+    appid: "quickshell"
+    name: "switcherPrev"
+    description: "Window switcher: previous window (hold Alt)"
+    onPressed: root.switcherStep(-1, Hyprland.focusedMonitor?.name ?? "")
+  }
+  GlobalShortcut {
+    appid: "quickshell"
+    name: "switcherCommit"
+    description: "Window switcher: Alt released, go to the picked window"
+    onPressed: root.switcherCommit()
+  }
+
   // From a shell or a key: qs ipc call panel open center (or wifi, volume,
   // bluetooth, clipboard...), on the focused screen.
   IpcHandler {
