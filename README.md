@@ -35,6 +35,9 @@ Neon's and Mist's fonts are
 downloaded too: run `bootstrap/install-skin-fonts.sh` once, then restart
 Quickshell.
 
+`UBUNTU.md` is the handover for the Claude agent on the Ubuntu laptop: what to
+deploy there after a pull, and what to check.
+
 Stow refuses to overwrite files that already exist. If a package reports a
 conflict, move the existing file out of the way and run it again, or use
 `stow --adopt` to pull the existing file into the repo (then check `git diff`,
