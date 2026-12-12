@@ -97,11 +97,16 @@ GOOD, WARN, CRIT = "#8ad79a", "#f0c674", "#f0808f"
 # information (the wallpaper's most vivid colour) and N_HOT for live/now (the
 # next vivid colour of a clearly different hue, else the opposite hue), on
 # near-black. The hazard yellow is fixed. Same rule as Theme.qml's neonPair.
+# Mist is Glass made quieter: a softer, warmer accent, a deep ground and hardly
+# any border. Only the targets in SKINNED take its accent; everything else
+# (GTK, KDE, the browser…) is not re-themed on a skin switch, so it keeps the
+# wallpaper's own.
 try:
     SKIN = (HOME / ".cache/skin").read_text().strip()
 except OSError:
     SKIN = "glass"
 NEON = SKIN == "neon"
+MIST = SKIN == "mist"
 N_INK, N_FG, N_DIM, N_RAISED, N_BORDER = "#05060d", "#d9f6ff", "#8fb3c2", "#10141f", "#1b2a38"
 N_HAZARD, N_GOOD, N_CRIT = "#f7e94a", "#7dffb2", "#ff3d5a"
 
@@ -130,6 +135,25 @@ N_DIM = mix("#8a99a3", N_CYAN, 0.22)
 N_BLUE, N_VIOLET = "#3e8bff", "#9b6bff"
 
 
+def mist_accent():
+    # Same rule as Theme.qml's mistAccent: the warmest colour in the palette if
+    # there is one, else the liveliest, softened.
+    hsv = [colorsys.rgb_to_hsv(*rgb(c)) for c in RAMP]
+    warm = [c for c in hsv if c[1] >= 0.18 and c[2] >= 0.25 and (c[0] <= 0.14 or c[0] >= 0.95)]
+    h, s, _ = max(warm or hsv, key=lambda c: c[1] * (0.4 + c[2]))
+    return to_hex(colorsys.hsv_to_rgb(h, max(0.22, min(0.42, s)), 0.95))
+
+
+def mist_deep():
+    # Theme.qml's mistDeep: the wallpaper's dark, held deep enough for the fog.
+    h, l, s = colorsys.rgb_to_hls(*rgb(BG))
+    return to_hex(colorsys.hls_to_rgb(h, max(0.055, min(0.1, l)), min(0.5, s)))
+
+
+WALL_ACCENT = (ACCENT, ON_ACCENT)
+SKIN_ACCENT = (mist_accent(), "#14100a") if MIST else WALL_ACCENT
+
+
 # ------------------------------------------------------------- terminal
 # One palette for every terminal (Alacritty here, Ptyxis or GNOME Terminal on
 # the Ubuntu laptop). pywal's own 16 colours are just the wallpaper's ramp in
@@ -138,7 +162,8 @@ N_BLUE, N_VIOLET = "#3e8bff", "#9b6bff"
 # the wallpaper's accent so they belong to it, and set each one's lightness for
 # a fixed contrast against the background, so nothing is too dim to read.
 def terminal_palette():
-    bg = BG
+    ACCENT, ON_ACCENT = SKIN_ACCENT
+    bg = mist_deep() if MIST else BG
     accent_h = colorsys.rgb_to_hls(*rgb(ACCENT))[0]
 
     def lean(h, t=0.12):
@@ -185,9 +210,9 @@ TERM = neon_terminal_palette() if NEON else terminal_palette()
 # Shared by every terminal, so they look the same on both laptops. Neon trades
 # the round Fantasque for the squarer JetBrains Mono and thickens the glass,
 # so the glow colours sit on near-black.
-TERM_FONT = "JetBrainsMono Nerd Font Mono" if NEON else "FantasqueSansM Nerd Font Mono"
+TERM_FONT = "JetBrainsMono Nerd Font Mono" if NEON or MIST else "FantasqueSansM Nerd Font Mono"
 TERM_SIZE = 12
-TERM_OPACITY = 0.84 if NEON else 0.65
+TERM_OPACITY = 0.84 if NEON else 0.74 if MIST else 0.65
 
 
 # ------------------------------------------------------------------ helpers
@@ -251,6 +276,39 @@ group {{
         col.inactive = rgba({bare(N_RAISED)}ff)
     }}
 }}
+""")
+        run("hyprctl", "reload")
+        return
+    if MIST:
+        # Round, with a hairline on the focused window and nothing on the rest
+        # (they are dimmed). `fog_alpha`: the panels' fog has no edge, so the
+        # blur behind it may only start where the fog is already thick, or the
+        # blur's own edge would show. `island_blur`: the island is see-through.
+        write(CACHE / "hypr-colors.lua", f"""return {{
+    active_a = "rgba({bare(ACCENT)}66)",
+    active_b = "rgba({bare(ACCENT)}26)",
+    inactive = "rgba({bare(FG)}00)",
+    group_active = "rgba({bare(ACCENT)}ff)",
+    group_inactive = "rgba({bare(RAISED)}ff)",
+    text = "rgba({bare(FG)}ff)",
+    text_on_active = "rgba({bare(ON_ACCENT)}ff)",
+    rounding = 18,
+    border_size = 1,
+    fog_alpha = 0.885,
+    island_blur = true,
+}}
+""")
+        write(CACHE / "hypr-skin.conf", f"""# theme-sync: the Mist skin's window look. Generated; do not edit.
+general {{
+    border_size = 1
+    col.active_border = rgba({bare(ACCENT)}66) rgba({bare(ACCENT)}26) 45deg
+    col.inactive_border = rgba({bare(FG)}00)
+}}
+decoration {{
+    rounding = 18
+}}
+$fogAlpha = 0.885
+$islandBlur = true
 """)
         run("hyprctl", "reload")
         return
@@ -897,7 +955,9 @@ def main():
     # the folder colour; `theme-sync mpv` only the player's.
     targets = {"terminal": TERMINALS, "skin": SKINNED, "icons": [icons], "mpv": [mpv]}.get(" ".join(sys.argv[1:]), TARGETS)
     failures = []
+    global ACCENT, ON_ACCENT
     for target in targets:
+        ACCENT, ON_ACCENT = SKIN_ACCENT if target in SKINNED else WALL_ACCENT
         try:
             target()
         except Exception:

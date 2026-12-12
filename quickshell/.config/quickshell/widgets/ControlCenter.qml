@@ -22,7 +22,7 @@ MorphPanel {
   id: root
 
   cardWidth: 372
-  contentSpacing: 14
+  contentSpacing: Skin.mist ? 10 : 14
 
 
   signal panelRequested(string name)
@@ -199,17 +199,23 @@ MorphPanel {
     property string label
     property string sub
     property string detail: ""
+    // More than two states: no on/off switch in Mist, the state is spelt out.
+    property bool cycles: false
     signal toggled
 
-    width: (root.inner - 8) / 2
-    height: 54
+    width: Skin.mist ? root.inner : (root.inner - 8) / 2
+    height: Skin.mist ? 42 : 54
     radius: Theme.corner(16)
     // Neon: an "on" tile stays dark, tinted, with a neon bar on its left edge
     // and its text in the signal colour, instead of a solid block.
     readonly property bool neonOn: Skin.neon && on
-    readonly property color ink: neonOn ? Theme.accent : on ? Theme.base : Theme.fg
-    color: neonOn ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, tileArea.containsMouse ? 0.22 : 0.13) : on ? (tileArea.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent) : tileArea.containsMouse ? Theme.hover : Theme.raised
-    scale: tileArea.pressed ? 0.96 : 1
+    readonly property color ink: neonOn ? Theme.accent : Skin.mist ? Theme.fg : on ? Theme.base : Theme.fg
+    // Mist: a line in a list, with a switch at its end (below).
+    color: Skin.mist ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, tileArea.containsMouse ? 0.07 : 0) : neonOn ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, tileArea.containsMouse ? 0.22 : 0.13) : on ? (tileArea.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent) : tileArea.containsMouse ? Theme.hover : Theme.raised
+    scale: tileArea.pressed ? (Skin.mist ? 0.985 : 0.96) : 1
+
+    // What the text has to leave free on the right.
+    readonly property real tail: Skin.mist ? 100 : detail ? 28 : 12
 
     Rectangle {
       visible: tile.neonOn
@@ -241,15 +247,15 @@ MorphPanel {
 
     Row {
       anchors.left: parent.left
-      anchors.leftMargin: 14
+      anchors.leftMargin: Skin.mist ? 6 : 14
       anchors.verticalCenter: parent.verticalCenter
-      spacing: 11
+      spacing: Skin.mist ? 14 : 11
 
       Glyph {
         anchors.verticalCenter: parent.verticalCenter
         text: tile.glyph
         filled: tile.on
-        color: tile.ink
+        color: Skin.mist ? (tile.on ? Theme.accent : Theme.fgDim) : tile.ink
       }
 
       Column {
@@ -257,16 +263,60 @@ MorphPanel {
         spacing: 1
 
         Label {
-          width: tile.width - 14 - 11 - 20 - (tile.detail ? 28 : 12)
+          width: tile.width - 14 - 11 - 20 - tile.tail
           text: tile.label
-          font.bold: true
+          font.weight: Skin.mist ? Font.Normal : Font.Bold
+          font.pixelSize: Theme.fontSize + (Skin.mist ? 2 : 0)
           color: tile.ink
         }
         Label {
-          width: tile.width - 14 - 11 - 20 - (tile.detail ? 28 : 12)
+          width: tile.width - 14 - 11 - 20 - tile.tail
           text: tile.sub
           font.pixelSize: Theme.smallSize
-          color: tile.neonOn ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.7) : tile.on ? Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, 0.7) : Theme.fgDim
+          color: tile.neonOn ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.7) : tile.on && !Skin.mist ? Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, 0.7) : Theme.fgDim
+        }
+      }
+    }
+
+    // Mist: the switch. Filled with a dark knob when on, an outline when off.
+    Rectangle {
+      id: toggle
+      visible: Skin.mist && !tile.cycles
+      anchors.right: parent.right
+      anchors.rightMargin: 4
+      anchors.verticalCenter: parent.verticalCenter
+      width: 42
+      height: 24
+      radius: 12
+      color: tile.on ? Theme.accent : "transparent"
+      border.width: tile.on ? 0 : 1
+      border.color: Theme.fgDim
+
+      Behavior on color {
+        ColorAnimation {
+          duration: 220
+        }
+      }
+
+      Rectangle {
+        x: tile.on ? parent.width - width - 4 : 6
+        anchors.verticalCenter: parent.verticalCenter
+        width: tile.on ? 16 : 12
+        height: width
+        radius: width / 2
+        color: tile.on ? Theme.base : Theme.fgDim
+
+        Behavior on x {
+          NumberAnimation {
+            duration: 240
+            easing.type: Easing.OutCubic
+          }
+        }
+        Behavior on width {
+          NumberAnimation {
+            duration: 240
+            easing.type: Easing.OutCubic
+          }
         }
       }
     }
@@ -274,18 +324,18 @@ MorphPanel {
     Rectangle {
       visible: tile.detail.length > 0
       anchors.right: parent.right
-      anchors.rightMargin: 6
+      anchors.rightMargin: Skin.mist ? 54 : 6
       anchors.verticalCenter: parent.verticalCenter
       width: 24
       height: 36
       radius: Theme.corner(10)
-      color: detailArea.containsMouse ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
+      color: detailArea.containsMouse ? (Skin.mist ? Theme.hover : Qt.rgba(0, 0, 0, 0.12)) : "transparent"
 
       Glyph {
         anchors.centerIn: parent
         text: Icons.chevronRight
         font.pixelSize: Theme.iconSize
-        color: tile.neonOn ? Theme.accent : tile.on ? Theme.base : Theme.fgDim
+        color: tile.neonOn ? Theme.accent : tile.on && !Skin.mist ? Theme.base : Theme.fgDim
       }
 
       MouseArea {
@@ -335,20 +385,55 @@ MorphPanel {
       anchors.left: levelGlyph.right
       anchors.leftMargin: 12
       anchors.right: parent.right
+      anchors.rightMargin: Skin.mist ? 54 : 0
       anchors.verticalCenter: parent.verticalCenter
-      pill: true
+      pill: !Skin.mist
       readout: level.readout
       value: level.value
       onMoved: v => level.moved(v)
+    }
+
+    // Mist: the number at the end of the line instead of inside the bar.
+    Label {
+      visible: Skin.mist
+      anchors.right: parent.right
+      anchors.rightMargin: 4
+      anchors.verticalCenter: parent.verticalCenter
+      text: /^[0-9]+$/.test(level.readout) ? level.readout + "%" : level.readout
+      font.pixelSize: Theme.fontSize + 1
     }
   }
 
   // An app or tool in the grid.
   // ---------------------------------------------------------------- toggles
+  // Mist opens on the day, large and thin.
+  Item {
+    visible: Skin.mist
+    width: root.inner
+    height: 44
+
+    Label {
+      id: dayName
+      x: 4
+      anchors.verticalCenter: parent.verticalCenter
+      text: Qt.formatDateTime(Time.now, "dddd")
+      font.pixelSize: 36
+      font.weight: Font.Light
+    }
+    Label {
+      anchors.right: parent.right
+      anchors.rightMargin: 4
+      anchors.baseline: dayName.baseline
+      text: Qt.formatDateTime(Time.now, "d MMMM")
+      font.pixelSize: Theme.fontSize + 1
+      color: Theme.fgDim
+    }
+  }
+
   Grid {
     id: tilesSection
-    columns: 2
-    spacing: 8
+    columns: Skin.mist ? 1 : 2
+    spacing: Skin.mist ? 0 : 8
     transform: Translate {
       id: tilesShift
     }
@@ -405,6 +490,7 @@ MorphPanel {
 
     // Cycles the island clock's face: LED, amber, plain.
     Tile {
+      cycles: true
       on: ClockStyle.skin !== "plain"
       glyph: Icons.timer
       label: "Clock face"
@@ -412,7 +498,9 @@ MorphPanel {
       onToggled: ClockStyle.next()
     }
 
+    // Not in Mist, which is always dark.
     Tile {
+      visible: !Skin.mist
       on: !Theme.isLight
       glyph: Theme.isLight ? Icons.sun : Icons.moon
       label: "Dark mode"
@@ -652,7 +740,7 @@ MorphPanel {
 
   ClippingRectangle {
     width: root.inner
-    height: 64
+    height: Skin.mist ? 50 : 64
     radius: Theme.corner(14)
     color: Theme.raised
 
@@ -836,10 +924,10 @@ MorphPanel {
   Rectangle {
     id: appsSection
     width: root.inner
-    height: 46
+    height: Skin.mist ? 40 : 46
     radius: Theme.corner(14)
     color: appsArea.containsMouse ? Theme.accentSoft : "transparent"
-    border.width: 1
+    border.width: Skin.mist ? 0 : 1
     border.color: Theme.border
     transform: Translate {
       id: appsShift
@@ -854,7 +942,7 @@ MorphPanel {
     Glyph {
       id: appsGlyph
       anchors.left: parent.left
-      anchors.leftMargin: 16
+      anchors.leftMargin: Skin.mist ? 6 : 16
       anchors.verticalCenter: parent.verticalCenter
       text: Icons.dashboard
       color: appsArea.containsMouse ? Theme.accent : Theme.fg
@@ -865,7 +953,8 @@ MorphPanel {
       anchors.leftMargin: 12
       anchors.verticalCenter: parent.verticalCenter
       text: "Apps & tools"
-      font.bold: true
+      font.weight: Skin.mist ? Font.Normal : Font.Bold
+      font.pixelSize: Theme.fontSize + (Skin.mist ? 2 : 0)
     }
 
     Row {
@@ -1004,7 +1093,7 @@ MorphPanel {
           return "Charging · " + pct + (full ? " · full in " + full : "");
         }
         const left = root.hours(root.battery.timeToEmpty);
-        return "Battery " + pct + (left ? " · " + left + " left" : "");
+        return (Skin.mist ? "" : "Battery ") + pct + (left ? " · " + left + " left" : "");
       }
     }
 

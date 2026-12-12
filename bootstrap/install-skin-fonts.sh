@@ -7,7 +7,7 @@
 #
 # Vector (the sci-fi skin): Chakra Petch for words, Share Tech Mono for numbers
 # and code, Material Symbols Sharp for icons (same codepoints as the Rounded
-# set in Icons.qml, square ends). All from pinned commits, checked against
+# set in Icons.qml, square ends). Mist: Outfit for words. All from pinned commits, checked against
 # their checksums, into ~/.local/share/fonts; no sudo. A skin whose fonts are
 # missing still works, it just falls back to Inter. Safe to re-run.
 set -uo pipefail
@@ -24,9 +24,10 @@ FONTS=(
   "ChakraPetch-SemiBold.ttf|45264de3204ddbd5fb3e14a2402acd5c630d16650ae5fc221d2c52da46a6734b|$GFRAW/chakrapetch/ChakraPetch-SemiBold.ttf"
   "ChakraPetch-Bold.ttf|65fbf76d95651697275e19db4d717c0e95a789ddd3476478b05292104db278a0|$GFRAW/chakrapetch/ChakraPetch-Bold.ttf"
   "ShareTechMono-Regular.ttf|9ceab1f87414829af259c0f537573ae03ef7dd3147c0b27a36a1a0beb6732677|$GFRAW/sharetechmono/ShareTechMono-Regular.ttf"
+  "Outfit.ttf|fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade|$GFRAW/outfit/Outfit%5Bwght%5D.ttf"
   "MaterialSymbolsSharp.ttf|1fd72f99ec1f44ec461c74f99341c1dcfa8c140d7087a2902e747d4ee01e379b|$MIRAW/MaterialSymbolsSharp%5BFILL,GRAD,opsz,wght%5D.ttf"
 )
-FAMILIES=("Chakra Petch" "Share Tech Mono" "Material Symbols Sharp")
+FAMILIES=("Chakra Petch" "Share Tech Mono" "Material Symbols Sharp" "Outfit")
 
 dest=$HOME/.local/share/fonts/Skins
 
@@ -36,7 +37,7 @@ row() { printf '  %-8s %s\n' "$1" "$2"; }
 check() {
   say "Skin fonts:"
   for family in "${FAMILIES[@]}"; do
-    if fc-list "$family" family | grep -qx "$family"; then row ok "$family"
+    if fc-list "$family" family | tr , '\n' | grep -qx "$family"; then row ok "$family"
     else row missing "$family: bootstrap/install-skin-fonts.sh"; fi
   done
 }

@@ -36,14 +36,19 @@ Item {
   readonly property var monitor: barScreen ? Hyprland.monitorFor(barScreen) : null
 
   implicitWidth: row.implicitWidth
-  implicitHeight: 18
+  implicitHeight: Skin.mist ? Theme.islandHeight : 18
 
   // SUPER+N: dots become numbered pills.
   // The Neon skin always shows them, as square tabs: 01, 02, 03.
-  readonly property bool numbered: WorkspaceNumbers.shown || Skin.neon
-  readonly property real dotW: Skin.neon ? 22 : numbered ? 17 : 8
+  // So does Mist, as plain numbers: the current one underlined in the accent,
+  // a dot under the others that have windows, empty ones dim.
+  readonly property bool numbered: WorkspaceNumbers.shown || Skin.neon || Skin.mist
+  readonly property real dotW: Skin.mist ? 24 : Skin.neon ? 22 : numbered ? 17 : 8
   readonly property real dotH: Skin.neon ? 16 : numbered ? 14 : 8
   readonly property real dotRadius: Skin.neon ? 1 : dotH / 2
+  // The moving pill: the dot's size, or in Mist a line under the number.
+  readonly property real pillH: Skin.mist ? 3 : dotH
+  readonly property real pillY: Skin.mist ? height - 3 : (height - pillH) / 2
 
   function label(id) {
     const l = WorkspaceNumbers.label(id);
@@ -154,7 +159,7 @@ Item {
   Row {
     id: row
     anchors.centerIn: parent
-    spacing: 5
+    spacing: Skin.mist ? 8 : 5
 
     Repeater {
       id: rep
@@ -202,8 +207,8 @@ Item {
 
         // The active slot is wider so the pill has room; the dot itself stays
         // a dot and the pill, drawn above, does the stretching.
-        implicitWidth: slot.active ? root.dotW + 14 : root.dotW
-        implicitHeight: 18
+        implicitWidth: slot.active && !Skin.mist ? root.dotW + 14 : root.dotW
+        implicitHeight: root.implicitHeight
 
         Behavior on implicitWidth {
           NumberAnimation {
@@ -215,7 +220,10 @@ Item {
 
         // Neon: dark tabs with the app's colour in the number; only the
         // focused one lights up in cyan.
-        readonly property color tone: Skin.neon && !slot.urgent && !slot.focused ? Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.14 : slot.active ? 0.1 : 0.06) : slot.urgent ? Theme.crit : slot.focused ? Theme.accent : slot.appHex ? slot.tinted(mouse.containsMouse ? 1 : slot.active ? 0.95 : 0.75) : slot.active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) : mouse.containsMouse ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55) : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.28)
+        // Mist has no tabs; the tone is the underline's, and the number's ink
+        // says the rest.
+        readonly property color mistInk: slot.urgent ? Theme.crit : slot.active || slot.mainApp || mouse.containsMouse ? Theme.fg : Qt.rgba(Theme.fgDim.r, Theme.fgDim.g, Theme.fgDim.b, 0.62)
+        readonly property color tone: Skin.mist ? (slot.urgent ? Theme.crit : slot.focused ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.5)) : Skin.neon && !slot.urgent && !slot.focused ? Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.14 : slot.active ? 0.1 : 0.06) : slot.urgent ? Theme.crit : slot.focused ? Theme.accent : slot.appHex ? slot.tinted(mouse.containsMouse ? 1 : slot.active ? 0.95 : 0.75) : slot.active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) : mouse.containsMouse ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55) : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.28)
 
         Rectangle {
           id: dot
@@ -224,7 +232,7 @@ Item {
           width: root.dotW
           height: root.dotH
           radius: root.dotRadius
-          color: slot.tone
+          color: Skin.mist ? "transparent" : slot.tone
 
           Behavior on width {
             NumberAnimation {
@@ -244,12 +252,13 @@ Item {
           Text {
             renderType: Theme.textRender
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: Skin.mist ? -3 : 0
             text: root.label(slot.modelData.id)
-            color: Skin.neon && !slot.urgent && !slot.focused ? (slot.appHex ? slot.tinted(1) : Theme.fgDim) : root.ink(slot.tone)
+            color: Skin.mist ? slot.mistInk : Skin.neon && !slot.urgent && !slot.focused ? (slot.appHex ? slot.tinted(1) : Theme.fgDim) : root.ink(slot.tone)
             font.family: Skin.neon ? Theme.monoFamily : Theme.textFamily
             font.features: Theme.tabular
-            font.pixelSize: 11
-            font.bold: true
+            font.pixelSize: Skin.mist ? 15 : 11
+            font.weight: Skin.mist ? (slot.active ? Font.Medium : Font.Normal) : Font.Bold
             opacity: root.numbered ? 1 : 0
             scale: root.numbered ? 1 : 0.5
             Behavior on opacity {
@@ -288,6 +297,17 @@ Item {
           }
         }
 
+        // Mist: something is open here.
+        Rectangle {
+          visible: Skin.mist && !slot.active && slot.mainApp !== ""
+          anchors.horizontalCenter: parent.horizontalCenter
+          y: root.height - 4
+          width: 4
+          height: 4
+          radius: 2
+          color: slot.urgent ? Theme.crit : Theme.fgDim
+        }
+
         MouseArea {
           id: mouse
           anchors.fill: parent
@@ -312,11 +332,11 @@ Item {
     // Only while the pill is actually moving; at rest it sits exactly under the
     // pill and anything it adds there reads as a halo.
     visible: root.activeSlot !== null && (Math.abs(root.ghostLeft - root.edgeLeft) > 1.5 || Math.abs(root.ghostRight - root.edgeRight) > 1.5)
-    y: (root.height - height) / 2
+    y: root.pillY
     x: Math.min(root.ghostLeft, root.ghostRight)
     width: Math.max(root.dotW, Math.abs(root.ghostRight - root.ghostLeft))
-    height: root.dotH
-    radius: root.dotRadius
+    height: root.pillH
+    radius: Math.min(root.dotRadius, height / 2)
     color: pill.color
     opacity: 0.25
   }
@@ -351,13 +371,13 @@ Item {
   Rectangle {
     id: pill
     visible: root.activeSlot !== null
-    y: (root.height - height) / 2
+    y: root.pillY
     // Edges can cross for a frame while the springs overshoot; sort them so the
     // width never goes negative, and never shrink below a dot.
     x: Math.min(root.edgeLeft, root.edgeRight)
     width: Math.max(root.dotW, Math.abs(root.edgeRight - root.edgeLeft))
-    height: root.dotH
-    radius: root.dotRadius
+    height: root.pillH
+    radius: Math.min(root.dotRadius, height / 2)
     color: root.activeSlot ? root.activeSlot.tone : Theme.accent
 
     Behavior on height {
@@ -370,6 +390,7 @@ Item {
 
     // The pill covers the active dot, so it carries that number itself.
     Text {
+      visible: !Skin.mist
       renderType: Theme.textRender
       anchors.centerIn: parent
       text: root.activeSlot ? root.label(root.activeSlot.modelData.id) : ""

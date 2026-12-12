@@ -229,7 +229,7 @@ Scope {
           RecordButton {}
         }
 
-        // Switches the whole look (Skin.qml): Glass, Neon, more later.
+        // Switches the whole look (Skin.qml): Glass, Neon, Mist.
         Island {
           dropDelay: 420
           padding: 8
@@ -242,7 +242,7 @@ Scope {
             text: Icons.palette
             font.family: Theme.iconFamily
             font.pixelSize: Theme.iconSize + 2
-            color: Skin.neon ? Theme.neonHazard : Theme.fgDim
+            color: Skin.neon ? Theme.neonHazard : Skin.mist ? Theme.accent : Theme.fgDim
             anchors.verticalCenter: parent.verticalCenter
           }
         }

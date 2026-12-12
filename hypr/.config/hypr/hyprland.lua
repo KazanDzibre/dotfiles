@@ -134,7 +134,8 @@ hl.config({
         gaps_out = 2,
 
         -- 2px so the focused window's slowly turning gradient can be seen.
-        border_size = 2,
+        -- (The Mist skin asks for a hairline.)
+        border_size = theme.border_size or 2,
 
         col = {
             active_border   = { colors = { theme.active_a, theme.active_b }, angle = 45 },
@@ -149,7 +150,8 @@ hl.config({
 
     decoration = {
         -- Rounder, to sit with the bar's pills.
-        -- The Neon skin (theme-sync) asks for nearly square corners instead.
+        -- The Neon skin (theme-sync) asks for nearly square corners
+        -- instead, Mist for rounder ones.
         rounding       = theme.rounding or 10,
         rounding_power = 2,
 
@@ -586,7 +588,9 @@ hl.layer_rule({
     match = { namespace = "^quickshell:panel$" },
 
     blur         = true,
-    ignore_alpha = 0.12,
+    -- Mist's panels are fog without an edge, so the blur may only start where
+    -- the fog is already thick (theme-sync).
+    ignore_alpha = theme.fog_alpha or 0.12,
     no_anim      = true,
 })
 
@@ -596,7 +600,7 @@ hl.layer_rule({
     match = { namespace = "^quickshell:workspace-preview$" },
 
     blur         = true,
-    ignore_alpha = 0.12,
+    ignore_alpha = theme.fog_alpha or 0.12,
     no_anim      = true,
 })
 
@@ -621,12 +625,15 @@ hl.layer_rule({
 
 -- The island in the middle of the bar (DynamicIsland.qml) is a window that is
 -- always mapped and animates itself; Hyprland's layer fade would only add a
--- flash when Quickshell starts.
+-- flash when Quickshell starts. In the Mist skin it lets a little of what's
+-- behind it through, blurred; otherwise it is solid and needs none.
 hl.layer_rule({
     name  = "island",
     match = { namespace = "^quickshell:island$" },
 
-    no_anim = true,
+    blur         = theme.island_blur or false,
+    ignore_alpha = 0.5,
+    no_anim      = true,
 })
 
 -- Screensaver (~/.config/screensaver), started by hypridle and by the Quickshell

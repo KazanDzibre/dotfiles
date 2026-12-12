@@ -9,7 +9,7 @@ Item {
   id: root
 
   property real value: 0            // 0..1
-  property color fill: Theme.accent
+  property color fill: Skin.mist ? Theme.fg : Theme.accent
   // A fat pill with the readout inside the fill, like the control centre tiles.
   property bool pill: false
   property string readout: ""
@@ -31,7 +31,9 @@ Item {
     width: parent.width
     height: root.pill ? 26 : 6
     radius: Theme.corner(height / 2)
-    color: Theme.raised
+    // Mist: a thin track with a round, light handle; a touch brighter so it
+    // shows on fog.
+    color: Skin.mist ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.2) : Theme.raised
     clip: root.pill
 
     Rectangle {
@@ -88,13 +90,13 @@ Item {
 
     x: (track.width - width) * root.clamp(root.value)
     anchors.verticalCenter: parent.verticalCenter
-    width: 12
-    height: 12
-    radius: Theme.corner(6)
+    width: Skin.mist ? 18 : 12
+    height: width
+    radius: Theme.corner(width / 2)
     color: root.enabled ? root.fill : Theme.fgDim
-    border.width: 2
+    border.width: Skin.mist ? 0 : 2
     border.color: Theme.base
-    scale: mouse.pressed ? 1.25 : 1
+    scale: mouse.pressed ? (Skin.mist ? 1.12 : 1.25) : 1
 
     Behavior on x {
       NumberAnimation {

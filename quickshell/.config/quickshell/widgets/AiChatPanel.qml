@@ -66,16 +66,18 @@ PanelWindow {
     anchors.bottom: parent.bottom
 
     radius: Skin.neon ? 0 : 16
-    color: Skin.neon ? "transparent" : Theme.glassPanel
-    border.width: Skin.neon ? 0 : 1
+    color: Skin.neon || Skin.mist ? "transparent" : Theme.glassPanel
+    border.width: Skin.neon || Skin.mist ? 0 : 1
     border.color: Theme.border
 
     NeonSurface {
       cut: 18
     }
 
+    FogSurface {}
+
     GlassSheen {
-      visible: !Skin.neon
+      visible: !Skin.neon && !Skin.mist
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
     }

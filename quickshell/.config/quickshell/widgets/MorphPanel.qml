@@ -210,7 +210,8 @@ PanelWindow {
     right: !root.fromLeft
   }
   implicitWidth: cardWidth + 240
-  implicitHeight: 760
+  // Mist: room for the fog to thin out below the longest panel.
+  implicitHeight: Skin.mist ? Math.max(760, screen ? screen.height : 0) : 760
   exclusionMode: ExclusionMode.Ignore
   color: "transparent"
 
@@ -283,7 +284,17 @@ PanelWindow {
   Halo {
     target: shape
     shadow: true
-    visible: !Skin.neon
+    visible: !Skin.neon && !Skin.mist
+  }
+
+  // Mist: fog gathering behind the content instead of a pane. Beside the
+  // shape, not in it, because the shape clips.
+  FogSurface {
+    anchors.fill: shape
+    // Already thick at the screen's top edge, or the bar's icons show through.
+    anchors.topMargin: -40
+    visible: Skin.mist && shape.visible
+    opacity: Math.min(1, root.progress * 1.6)
   }
 
   Rectangle {
@@ -297,8 +308,8 @@ PanelWindow {
     radius: Skin.neon ? 0 : Math.min(height / 2, 22)
     clip: true
 
-    color: Skin.neon ? "transparent" : Theme.glassPanel
-    border.width: Skin.neon ? 0 : 1
+    color: Skin.neon || Skin.mist ? "transparent" : Theme.glassPanel
+    border.width: Skin.neon || Skin.mist ? 0 : 1
     // Light mode: a thin dark line outside and a bright one just inside, the
     // two faces of a pane's edge, so it shows over white pages as well.
     border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
@@ -316,7 +327,7 @@ PanelWindow {
     GlassSheen {
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
-      visible: !Skin.neon
+      visible: !Skin.neon && !Skin.mist
     }
 
     // Neon skin: a dark cut-corner slab, cyan hairline round it and a solid

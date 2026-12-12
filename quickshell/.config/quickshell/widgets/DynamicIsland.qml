@@ -1687,6 +1687,12 @@ PanelWindow {
   // blurring a moving shape is what used to make the island stutter.
   readonly property color rim: Qt.rgba(1, 1, 1, 0.2)
 
+  // What the island and its bubbles are made of: solid black, except in the
+  // Mist skin, where the same shape is a dark smoked glass, tinted by the
+  // wallpaper, that lets a little of what's behind it through. Not while it's
+  // the terminal's or the TV's shape, which are solid themselves.
+  readonly property color body: Skin.mist ? Qt.rgba(Theme.base.r * 0.55, Theme.base.g * 0.55, Theme.base.b * 0.55, 0.78) : "#050403"
+
   // Neon skin (Skin.qml): the island keeps its black but trades the rounded
   // pill for cut corners, a neon underline and a glow in the colour of what
   // it is saying. Not while it's the terminal's or the TV's shape, which keep
@@ -1779,7 +1785,7 @@ PanelWindow {
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
     radius: root.neonCut ? 0 : Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : 30)
-    color: root.neonCut ? "transparent" : "#050403"
+    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" ? "#050403" : root.body
     border.width: root.neonCut ? 0 : 1
     // No rim while it's the terminal's shape, so the hand-over has no seam.
     border.color: root.mode === "term" ? "transparent" : root.rim
@@ -6808,7 +6814,7 @@ PanelWindow {
     width: quickName.implicitWidth + 22
     height: 24
     radius: Theme.corner(12)
-    color: "#050403"
+    color: root.body
     border.width: 1
     border.color: root.rim
     opacity: action ? 1 : 0
@@ -6835,7 +6841,7 @@ PanelWindow {
     width: root.compactH
     height: root.compactH
     radius: Theme.corner(height / 2)
-    color: "#050403"
+    color: root.body
     border.width: 1
     border.color: Qt.rgba(1, 1, 1, 0.1)
     opacity: 0
@@ -6921,7 +6927,7 @@ PanelWindow {
       width: root.compactH
       height: root.compactH
       radius: Skin.neon ? 0 : height / 2
-      color: Skin.neon ? "transparent" : "#050403"
+      color: Skin.neon ? "transparent" : root.body
       border.width: Skin.neon ? 0 : 1
       border.color: root.rim
       opacity: bub.on && !bub.absorbed ? 1 : 0
@@ -6982,7 +6988,7 @@ PanelWindow {
       width: tipColumn.implicitWidth + 22
       height: tipColumn.implicitHeight + 12
       radius: Theme.corner(11)
-      color: "#050403"
+      color: root.body
       border.width: 1
       border.color: Qt.rgba(1, 1, 1, 0.08)
       opacity: bubArea.containsMouse && bub.on && bub.showTip ? 1 : 0
@@ -7279,7 +7285,7 @@ PanelWindow {
       width: pdotLabel.implicitWidth + 20
       height: 24
       radius: Theme.corner(10)
-      color: "#050403"
+      color: root.body
       opacity: pdotArea.containsMouse ? 1 : 0
 
       Behavior on opacity {

@@ -21,8 +21,8 @@ Rectangle {
   height: implicitHeight
 
   radius: Skin.neon ? 0 : standalone ? 14 : 9
-  color: standalone ? (Skin.neon ? "transparent" : Theme.glassPanel) : hover.containsMouse ? Theme.hover : "transparent"
-  border.width: standalone && !Skin.neon ? 1 : 0
+  color: standalone ? (Skin.neon || Skin.mist ? "transparent" : Theme.glassPanel) : hover.containsMouse ? Theme.hover : "transparent"
+  border.width: standalone && !Skin.neon && !Skin.mist ? 1 : 0
   border.color: Theme.border
 
   NeonSurface {
@@ -31,8 +31,13 @@ Rectangle {
     topLine: false
   }
 
+  FogSurface {
+    visible: Skin.mist && root.standalone
+    reach: 36
+  }
+
   GlassSheen {
-    visible: root.standalone && !Skin.neon
+    visible: root.standalone && !Skin.neon && !Skin.mist
     radius: root.radius
     reach: Math.min(0.55, 50 / Math.max(1, root.height))
   }

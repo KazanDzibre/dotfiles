@@ -23,7 +23,8 @@ Singleton {
   // ------------------------------------------------------------------- mode
   property string mode: "dark"
   // The Neon skin is always dark: its glow means nothing on a pale ground.
-  readonly property bool isLight: mode === "light" && !Skin.neon
+  // So is Mist: pale fog over pale snow would leave nothing to read against.
+  readonly property bool isLight: mode === "light" && !Skin.neon && !Skin.mist
 
   function toggleMode() {
     root.mode = root.isLight ? "dark" : "light";
@@ -202,16 +203,30 @@ Singleton {
     return Qt.hsva(h, deep ? 0.72 : 0.82, 1.0, 1.0);
   }
 
+  // ------------------------------------------------------------ mist skin
+  // The Mist skin takes the wallpaper's own dark for its fog, held deep enough
+  // for light text whatever pywal found, and one quiet accent: the warmest
+  // colour in the palette if it has one (alpenglow on a blue mountain), else
+  // the liveliest, softened. theme-sync runs the same rule (mist_accent).
+  readonly property color mistDeep: Qt.hsla(bgHue, Math.min(0.5, walBg.hslSaturation), Math.max(0.055, Math.min(0.1, walBg.hslLightness)), 1.0)
+  readonly property color mistAccent: {
+    const warm = [c1, c2, c3, c4, c5, c6].filter(c => c.hsvSaturation >= 0.18 && c.hsvValue >= 0.25 && (c.hsvHue <= 0.14 || c.hsvHue >= 0.95));
+    const score = c => c.hsvSaturation * (0.4 + c.hsvValue);
+    const pick = warm.length > 0 ? warm.reduce((a, b) => score(b) > score(a) ? b : a) : accentRaw;
+    return Qt.hsva(Math.max(0, pick.hsvHue), Math.max(0.22, Math.min(0.42, pick.hsvSaturation)), 0.95, 1.0);
+  }
+  readonly property color fog: Qt.rgba(mistDeep.r, mistDeep.g, mistDeep.b, 0.9)
+
   // ----------------------------------------------------------- the four roots
-  readonly property color base: Skin.neon ? neonInk : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
+  readonly property color base: Skin.neon ? neonInk : Skin.mist ? mistDeep : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
 
-  readonly property color fg: Skin.neon ? Qt.tint("#eef2f5", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.14)) : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
+  readonly property color fg: Skin.neon ? Qt.tint("#eef2f5", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.14)) : Skin.mist ? Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.72)) : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
 
-  readonly property color fgDim: Skin.neon ? Qt.tint("#8a99a3", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.22)) : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
+  readonly property color fgDim: Skin.neon ? Qt.tint("#8a99a3", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.22)) : Skin.mist ? Qt.tint(fg, Qt.rgba(mistDeep.r, mistDeep.g, mistDeep.b, 0.34)) : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
 
   // Dark mode forces the accent bright enough to read on near-black; light mode
   // forces it dark enough to read on near-white. Same hue either way.
-  readonly property color accent: Skin.neon ? neonInfo : isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
+  readonly property color accent: Skin.neon ? neonInfo : Skin.mist ? mistAccent : isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
 
   // ---------------------------------------------------------- derived tones
   // All relative to the four above, so they follow the mode automatically.
@@ -222,10 +237,10 @@ Singleton {
   // through or it reads as plastic. Panels carry paragraphs of dark text, so
   // they frost a little more than the bar's pills (glassPanel).
   readonly property color island: Skin.neon ? Qt.rgba(0.02, 0.024, 0.05, 0.86) : Qt.rgba(base.r, base.g, base.b, isLight ? 0.26 : 0.36)
-  readonly property color glassPanel: Skin.neon ? island : Qt.rgba(base.r, base.g, base.b, isLight ? 0.2 : 0.36)
+  readonly property color glassPanel: Skin.neon ? island : Skin.mist ? fog : Qt.rgba(base.r, base.g, base.b, isLight ? 0.2 : 0.36)
   // Light mode: tiles and hovers are brighter panes of glass on the frost
   // (white), not grey ink, which turned a panel full of tiles into a solid slab.
-  readonly property color raised: isLight ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(fg.r, fg.g, fg.b, 0.13)
+  readonly property color raised: isLight ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(fg.r, fg.g, fg.b, Skin.mist ? 0.08 : 0.13)
   readonly property color hover: isLight ? Qt.rgba(1, 1, 1, 0.52) : Qt.rgba(fg.r, fg.g, fg.b, 0.16)
   readonly property color border: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.13 : 0.09)
   readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, isLight ? 0.16 : 0.20)
@@ -252,11 +267,12 @@ Singleton {
   // bootstrap/install-icon-font.sh); the clock skins and code keep the
   // monospace. Numbers in Inter use tabular digits
   // (`font.features: Theme.tabular`) so counters and percentages don't jiggle.
-  // The Neon skin swaps all three (bootstrap/install-skin-fonts.sh); Sharp
+  // Mist wears Outfit. The Neon skin swaps all three
+  // (bootstrap/install-skin-fonts.sh); Sharp
   // has the same codepoints as Rounded, so Icons.qml serves both.
-  readonly property string textFamily: Skin.neon ? "Chakra Petch" : "Inter"
+  readonly property string textFamily: Skin.neon ? "Chakra Petch" : Skin.mist ? "Outfit" : "Inter"
   readonly property string iconFamily: Skin.neon ? "Material Symbols Sharp" : "Material Symbols Rounded"
-  readonly property string monoFamily: Skin.neon ? "Share Tech Mono" : "FantasqueSansM Nerd Font"
+  readonly property string monoFamily: Skin.neon ? "Share Tech Mono" : Skin.mist ? "JetBrainsMono Nerd Font Mono" : "FantasqueSansM Nerd Font"
   readonly property var tabular: ({ "tnum": 1 })
   // How text is drawn, set on every Text in the shell. Neon wants hard,
   // hinted glyphs snapped to the pixel grid (the font's own hinting, through

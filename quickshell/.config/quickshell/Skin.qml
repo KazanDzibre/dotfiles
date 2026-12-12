@@ -7,6 +7,7 @@ pragma Singleton
 //
 //   glass  the original: liquid glass pills, Inter, colours from the wallpaper
 //   neon   cyberpunk: cut corners, neon glow, Chakra Petch, hazard accents
+//   mist   open air: no pills or borders, text on the wallpaper, panels of fog
 //
 // From a shell: qs ipc call skin set neon | qs ipc call skin next
 // The fonts: bootstrap/install-skin-fonts.sh (missing ones fall back to Inter).
@@ -32,11 +33,17 @@ Singleton {
       id: "neon",
       name: "Neon",
       blurb: "Cut corners, neon glow, Chakra Petch, hazard accents"
+    },
+    {
+      id: "mist",
+      name: "Mist",
+      blurb: "No pills or borders: text on the wallpaper, panels of soft fog"
     }
   ]
 
   property string skin: "glass"
   readonly property bool neon: root.skin === "neon"
+  readonly property bool mist: root.skin === "mist"
   readonly property string name: (root.skins.find(s => s.id === root.skin) ?? root.skins[0]).name
 
   // True for a moment after a switch: the bar's pills glitch while it is.
@@ -49,7 +56,8 @@ Singleton {
     file.setText(id);
     // A beat later, so the file is written before theme-sync reads it.
     Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec \"$HOME/.local/bin/theme-sync\" skin"]);
-    root.glitching = true;
+    // Mist is the calm one: it just appears.
+    root.glitching = id !== "mist";
     glitchEnd.restart();
   }
 

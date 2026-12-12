@@ -290,9 +290,13 @@ PanelWindow {
       width: 440
       height: 44
       radius: Skin.neon ? 0 : 22
-      color: Skin.neon ? "transparent" : Qt.rgba(0.02, 0.016, 0.012, 0.88)
-      border.width: Skin.neon ? 0 : 1
+      color: Skin.neon || Skin.mist ? "transparent" : Qt.rgba(0.02, 0.016, 0.012, 0.88)
+      border.width: Skin.neon || Skin.mist ? 0 : 1
       border.color: Qt.rgba(1, 1, 1, 0.1)
+
+      FogSurface {
+        reach: 36
+      }
 
       NeonSurface {
         cut: 10

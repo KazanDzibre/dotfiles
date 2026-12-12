@@ -23,14 +23,15 @@ The bar's icons are Material Symbols Rounded, also downloaded rather than stored
 here: run `bootstrap/install-icon-font.sh` once, then restart Quickshell.
 
 The bar has skins: the palette button at its right end switches between Glass
-(the original) and Neon (cyberpunk), and remembers the choice
+(the original), Neon (cyberpunk) and Mist (no pills or borders: the bar's text
+sits on the wallpaper and panels are soft fog), and remembers the choice
 (`qs ipc call skin set neon` does the same from a shell). The rest of the
 desktop follows it through `theme-sync skin`: the terminal (colours, font,
 opacity), the starship prompt, the window borders and corners, btop, and
 Zed (a generated "Neon" theme; the switch flips the `"dark"` line in
 `zed/.config/zed/settings.json`, so that line shows as changed while Neon is
 on).
-Neon's fonts are
+Neon's and Mist's fonts are
 downloaded too: run `bootstrap/install-skin-fonts.sh` once, then restart
 Quickshell.
 
