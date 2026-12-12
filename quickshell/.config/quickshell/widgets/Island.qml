@@ -3,6 +3,7 @@
 // Sizes itself to its contents and animates that width, so a widget that grows
 // (a longer song title, a new workspace) slides open instead of snapping.
 import QtQuick
+import QtQuick.Effects
 import qs
 
 Rectangle {
@@ -31,8 +32,8 @@ Rectangle {
   // faint halo just outside it, so the pill keeps its shape on any wallpaper.
   readonly property color rimTone: Theme.isLight ? Qt.rgba(0, 0, 0, 1) : Qt.rgba(1, 1, 1, 1)
 
-  // Mist: no pill at all, just the content on the wallpaper (MistSky.qml
-  // darkens it), and a breath of light under the pointer.
+  // Mist: no pill at all, just the content on the wallpaper (BarMist.qml
+  // and the shadow below keep it readable on snow), and a breath of light under the pointer.
   color: Skin.neon ? "transparent" : Skin.mist ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, hover.hovered ? 0.08 : 0) : hover.hovered ? Qt.tint(Theme.island, Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.07)) : Theme.island
   border.width: Skin.neon || Skin.mist ? 0 : 1
   // Light mode: the edge of the glass catching the light, white all round;
@@ -207,6 +208,17 @@ Rectangle {
   Item {
     anchors.fill: parent
     clip: true
+
+    // Mist: a close, soft shadow round the glyphs themselves, so light text
+    // reads on a bright sky without darkening the wallpaper.
+    layer.enabled: Skin.mist
+    layer.effect: MultiEffect {
+      shadowEnabled: true
+      shadowColor: Theme.mistDeep
+      shadowBlur: 0.35
+      shadowVerticalOffset: 1
+      shadowHorizontalOffset: 0
+    }
 
     Row {
       id: layout

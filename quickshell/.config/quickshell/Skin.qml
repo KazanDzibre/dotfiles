@@ -2,8 +2,8 @@ pragma Singleton
 
 // Skin.qml — which whole look the shell wears. A skin is more than colours:
 // fonts, the pills' shape, glow and accents all follow it (Theme.qml reads
-// it, Island.qml and DynamicIsland.qml draw from it). Picked with the skin
-// button at the right end of the bar, remembered across restarts.
+// it, Island.qml and DynamicIsland.qml draw from it). Picked from the
+// palette button at the right end of the bar (SkinPicker.qml), remembered across restarts.
 //
 //   glass  the original: liquid glass pills, Inter, colours from the wallpaper
 //   neon   cyberpunk: cut corners, neon glow, Chakra Petch, hazard accents

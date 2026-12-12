@@ -22,7 +22,7 @@ run `bootstrap/install-mpv-ui.sh` once after stowing `mpv`.
 The bar's icons are Material Symbols Rounded, also downloaded rather than stored
 here: run `bootstrap/install-icon-font.sh` once, then restart Quickshell.
 
-The bar has skins: the palette button at its right end switches between Glass
+The bar has skins: the palette button at its right end opens a picker for Glass
 (the original), Neon (cyberpunk) and Mist (no pills or borders: the bar's text
 sits on the wallpaper and panels are soft fog), and remembers the choice
 (`qs ipc call skin set neon` does the same from a shell). The rest of the

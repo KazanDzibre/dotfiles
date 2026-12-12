@@ -90,8 +90,16 @@ Scope {
         onPressed: IdleInhibit.toggle()
       }
 
+      // The Mist skin's faint ground behind the two groups.
+      BarMist {
+        screen: bar.screen
+        leftEnd: leftRow.x + leftRow.width
+        rightStart: rightRow.x
+      }
+
       // ---------------------------------------------------------------- left
       Row {
+        id: leftRow
         anchors.left: parent.left
         anchors.leftMargin: Theme.margin
         anchors.verticalCenter: parent.verticalCenter
@@ -176,6 +184,7 @@ Scope {
 
       // --------------------------------------------------------------- right
       Row {
+        id: rightRow
         anchors.right: parent.right
         anchors.rightMargin: Theme.margin
         anchors.verticalCenter: parent.verticalCenter
@@ -229,21 +238,47 @@ Scope {
           RecordButton {}
         }
 
-        // Switches the whole look (Skin.qml): Glass, Neon, Mist.
+        // Opens the skin picker, which grows out of this button.
         Island {
+          id: skinIsland
           dropDelay: 420
           padding: 8
           tappable: true
           neonColor: Theme.neonHazard
-          onTapped: Skin.next()
+          opacity: skinPicker.visible ? 0 : 1
+          visible: true
+          onTapped: skinPicker.toggle()
 
-          Text {
-            renderType: Theme.textRender
-            text: Icons.palette
-            font.family: Theme.iconFamily
-            font.pixelSize: Theme.iconSize + 2
-            color: Skin.neon ? Theme.neonHazard : Skin.mist ? Theme.accent : Theme.fgDim
+          Loader {
+            sourceComponent: paletteFace
             anchors.verticalCenter: parent.verticalCenter
+          }
+        }
+      }
+
+      Component {
+        id: paletteFace
+        Text {
+          renderType: Theme.textRender
+          text: Icons.palette
+          font.family: Theme.iconFamily
+          font.pixelSize: Theme.iconSize + 2
+          color: Skin.neon ? Theme.neonHazard : Skin.mist ? Theme.accent : Theme.fgDim
+        }
+      }
+
+      SkinPicker {
+        id: skinPicker
+        screen: bar.screen
+        pillWidth: skinIsland.width
+        face: paletteFace
+
+        // `qs ipc call panel open skins`, for a key bind.
+        Connections {
+          target: Moments
+          function onPopupRequested(name, screenName) {
+            if (name === "skins" && bar.screen.name === screenName)
+              skinPicker.toggle();
           }
         }
       }

@@ -15,9 +15,6 @@ ShellRoot {
   // workspaces (hyprpaper still runs underneath as the fallback).
   ParallaxWallpaper {}
 
-  // The Mist skin's soft darkening under the bar.
-  MistSky {}
-
   // One per screen, just above the wallpaper; only mapped while a newly
   // applied wallpaper grows in from the middle.
   WallpaperReveal {}
