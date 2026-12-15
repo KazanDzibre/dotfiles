@@ -14,9 +14,12 @@ M.themes = {
     "tokyonight-storm",
     "gruvbox",
     "kanagawa",
+    "kanagawa-dragon",
 }
 
-M.default = "pywal"
+-- Kanagawa's darker, earthier variant: calm, and every part of C (types,
+-- macros, fields, format strings) gets its own colour.
+M.default = "kanagawa-dragon"
 
 local state_file = vim.fn.stdpath("data") .. "/theme.txt"
 
