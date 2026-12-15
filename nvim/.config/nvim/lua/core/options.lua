@@ -7,22 +7,27 @@ local opt = vim.opt
 opt.number = true
 opt.relativenumber = true
 
--- Indentation: 4 spaces, never a literal tab.
+-- Indentation: 2 spaces, never a literal tab, the same as the formatters
+-- write on save (conform), so Tab and saving agree. A project's .editorconfig
+-- still wins (Neovim reads it itself).
 opt.expandtab = true
-opt.shiftwidth = 4
-opt.tabstop = 4
-opt.softtabstop = 4
+opt.shiftwidth = 2
+opt.tabstop = 2
+opt.softtabstop = 2
 opt.smartindent = true
 opt.breakindent = true
 
--- ...except YAML, which is 2 spaces everywhere. Prettier (conform) follows
--- the buffer's shiftwidth when no .editorconfig says otherwise.
+-- ...except this config's own Lua, which stylua keeps at 4 (.stylua.toml).
 vim.api.nvim_create_autocmd("FileType", {
-    pattern = "yaml",
-    callback = function()
-        vim.opt_local.shiftwidth = 2
-        vim.opt_local.tabstop = 2
-        vim.opt_local.softtabstop = 2
+    pattern = "lua",
+    callback = function(args)
+        local file = vim.fn.resolve(vim.api.nvim_buf_get_name(args.buf))
+        local config = vim.fn.resolve(vim.fn.stdpath("config"))
+        if vim.startswith(file, config .. "/") then
+            vim.opt_local.shiftwidth = 4
+            vim.opt_local.tabstop = 4
+            vim.opt_local.softtabstop = 4
+        end
     end,
 })
 
