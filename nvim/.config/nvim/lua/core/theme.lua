@@ -6,17 +6,20 @@
 local M = {}
 
 M.themes = {
+    "gruvbox",
     "pywal",
     "catppuccin-mocha",
     "catppuccin-macchiato",
     "catppuccin-frappe",
     "tokyonight-night",
     "tokyonight-storm",
-    "gruvbox",
     "kanagawa",
 }
 
-M.default = "pywal"
+-- Gruvbox (hard contrast, see plugins/colorscheme.lua), like Zed outside the
+-- Neon skin. "pywal" is still there to pick; theme-sync only recolours a
+-- running nvim that has it on.
+M.default = "gruvbox"
 
 local state_file = vim.fn.stdpath("data") .. "/theme.txt"
 
