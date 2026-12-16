@@ -1,0 +1,40 @@
+# The C / C++ style for files whose project has no .clang-format of its own
+# (lua/plugins/format.lua). A project's own file always wins.
+#
+# Classic C: 4-space indents (like the rest of this config), K&R braces with
+# functions' braces on their own line, `int *p`, nothing squeezed onto one line.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 100
+UseTab: Never
+
+BreakBeforeBraces: Linux
+PointerAlignment: Right
+IndentCaseLabels: false
+SpaceBeforeParens: ControlStatements
+
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+
+# Tidy columns for #defines, struct fields and runs of assignments.
+AlignConsecutiveMacros: Consecutive
+AlignConsecutiveDeclarations: false
+AlignConsecutiveAssignments: false
+AlignTrailingComments: true
+AlignEscapedNewlines: Left
+AlignOperands: Align
+AlignAfterOpenBracket: Align
+
+# Include order can matter in C (headers that need others first), so leave it.
+SortIncludes: Never
+IncludeBlocks: Preserve
+
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
+SpacesBeforeTrailingComments: 1
+ReflowComments: true
