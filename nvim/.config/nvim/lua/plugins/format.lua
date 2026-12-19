@@ -30,6 +30,8 @@ return {
             lua = { "stylua" },
             python = { "ruff_format" },
             rust = { "rustfmt" },
+            c = { "clang_format" },
+            cpp = { "clang_format" },
             cs = { "csharpier" },
             sh = { "shfmt" },
             bash = { "shfmt" },
@@ -48,6 +50,20 @@ return {
             markdown = { "prettierd", "prettier", stop_after_first = true },
         },
 
+        formatters = {
+            -- The project's .clang-format when it has one; otherwise this
+            -- config's own C style (clang-format.yaml next to init.lua).
+            clang_format = {
+                prepend_args = function(_, ctx)
+                    local own = vim.fs.find({ ".clang-format", "_clang-format" }, { upward = true, path = ctx.dirname })
+                    if #own > 0 then
+                        return { "--style=file" }
+                    end
+                    return { "--style=file:" .. vim.fn.stdpath("config") .. "/clang-format.yaml" }
+                end,
+            },
+        },
+
         -- Anything not listed above still gets formatted by its language
         -- server, if that server can do it.
         default_format_opts = { lsp_format = "fallback" },
@@ -63,6 +79,23 @@ return {
         end,
     },
     init = function()
+        -- clang-format comes from mason (pip, no sudo); installed on first
+        -- start if missing, like the language servers in lsp.lua.
+        vim.api.nvim_create_autocmd("User", {
+            pattern = "VeryLazy",
+            once = true,
+            callback = function()
+                local ok, registry = pcall(require, "mason-registry")
+                if not ok or not registry.has_package("clang-format") then
+                    return
+                end
+                local pkg = registry.get_package("clang-format")
+                if not pkg:is_installed() then
+                    pkg:install()
+                end
+            end,
+        })
+
         vim.api.nvim_create_user_command("FormatDisable", function(args)
             if args.bang then
                 vim.b.disable_autoformat = true -- this buffer only

@@ -6,19 +6,20 @@
 local M = {}
 
 M.themes = {
+    "gruvbox",
     "pywal",
     "catppuccin-mocha",
     "catppuccin-macchiato",
     "catppuccin-frappe",
     "tokyonight-night",
     "tokyonight-storm",
-    "gruvbox",
     "kanagawa",
     "kanagawa-dragon",
 }
 
 -- Kanagawa's darker, earthier variant: calm, and every part of C (types,
--- macros, fields, format strings) gets its own colour.
+-- macros, fields, format strings) gets its own colour. "pywal" is still there
+-- to pick; theme-sync only recolours a running nvim that has it on.
 M.default = "kanagawa-dragon"
 
 local state_file = vim.fn.stdpath("data") .. "/theme.txt"
