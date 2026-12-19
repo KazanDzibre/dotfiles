@@ -75,6 +75,13 @@ return {
             if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
                 return
             end
+            -- C and C++ are left as written on save: clang-format always puts
+            -- each statement on its own line (`int a = 1; int b = 2;` becomes
+            -- two lines) and no setting changes that. <leader>cf formats them
+            -- on demand.
+            if vim.bo[bufnr].filetype == "c" or vim.bo[bufnr].filetype == "cpp" then
+                return
+            end
             return { timeout_ms = 1500, lsp_format = "fallback" }
         end,
     },
