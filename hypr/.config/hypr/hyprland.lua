@@ -346,6 +346,9 @@ hl.bind(mainMod .. " + RETURN",    hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.close())
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + V",         hl.dsp.window.float({ action = "toggle" }))
+-- Floating windows by mouse: mainMod + left-drag moves, mainMod + right-drag resizes.
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 -- App search in the island (Spotlight.qml), in place of wofi.
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.global("quickshell:spotlight"))
 -- The window switcher (WindowSwitcher.qml): hold Alt, Tab (Shift+Tab back)
