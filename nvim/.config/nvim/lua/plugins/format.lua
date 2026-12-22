@@ -53,13 +53,69 @@ return {
         formatters = {
             -- The project's .clang-format when it has one; otherwise this
             -- config's own C style (clang-format.yaml next to init.lua).
+            --
+            -- clang-format always splits `int a = 1; int b = 2;` onto two lines
+            -- and no setting stops it, so a line holding more than one
+            -- statement is left exactly as written: clang-format is told to
+            -- format every other line (--lines) and skips those.
             clang_format = {
                 prepend_args = function(_, ctx)
+                    local args = {}
                     local own = vim.fs.find({ ".clang-format", "_clang-format" }, { upward = true, path = ctx.dirname })
                     if #own > 0 then
-                        return { "--style=file" }
+                        table.insert(args, "--style=file")
+                    else
+                        table.insert(args, "--style=file:" .. vim.fn.stdpath("config") .. "/clang-format.yaml")
                     end
-                    return { "--style=file:" .. vim.fn.stdpath("config") .. "/clang-format.yaml" }
+
+                    local lines = vim.api.nvim_buf_get_lines(ctx.buf, 0, -1, false)
+                    local function statements(line)
+                        -- Semicolons outside parentheses (not a for loop's header),
+                        -- strings, chars and // comments.
+                        local depth, count, i, n = 0, 0, 1, #line
+                        while i <= n do
+                            local c = line:sub(i, i)
+                            if c == '"' or c == "'" then
+                                local j = i + 1
+                                while j <= n and line:sub(j, j) ~= c do
+                                    j = j + (line:sub(j, j) == "\\" and 2 or 1)
+                                end
+                                i = j
+                            elseif c == "/" and line:sub(i + 1, i + 1) == "/" then
+                                break
+                            elseif c == "(" then
+                                depth = depth + 1
+                            elseif c == ")" then
+                                depth = math.max(0, depth - 1)
+                            elseif c == ";" and depth == 0 then
+                                count = count + 1
+                            end
+                            i = i + 1
+                        end
+                        return count
+                    end
+
+                    local ranges, start, kept = {}, nil, false
+                    for n, line in ipairs(lines) do
+                        if statements(line) > 1 then
+                            kept = true
+                            if start then
+                                table.insert(ranges, "--lines=" .. start .. ":" .. (n - 1))
+                                start = nil
+                            end
+                        elseif not start then
+                            start = n
+                        end
+                    end
+                    if not kept then
+                        return args
+                    end
+                    if start then
+                        table.insert(ranges, "--lines=" .. start .. ":" .. #lines)
+                    end
+                    -- Every line kept as is: format nothing rather than everything.
+                    vim.list_extend(args, #ranges > 0 and ranges or { "--lines=1:0" })
+                    return args
                 end,
             },
         },
@@ -73,13 +129,6 @@ return {
             -- one buffer. Useful when editing someone else's badly formatted
             -- file, where formatting on save would produce a huge diff.
             if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
-                return
-            end
-            -- C and C++ are left as written on save: clang-format always puts
-            -- each statement on its own line (`int a = 1; int b = 2;` becomes
-            -- two lines) and no setting changes that. <leader>cf formats them
-            -- on demand.
-            if vim.bo[bufnr].filetype == "c" or vim.bo[bufnr].filetype == "cpp" then
                 return
             end
             return { timeout_ms = 1500, lsp_format = "fallback" }
