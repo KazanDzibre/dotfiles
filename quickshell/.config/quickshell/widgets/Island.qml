@@ -34,15 +34,17 @@ Rectangle {
 
   // Mist: no pill at all, just the content on the wallpaper (BarMist.qml
   // and the shadow below keep it readable on snow), and a breath of light under the pointer.
-  color: Skin.neon ? "transparent" : Skin.mist ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, hover.hovered ? 0.08 : 0) : hover.hovered ? Qt.tint(Theme.island, Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.07)) : Theme.island
-  border.width: Skin.neon || Skin.mist ? 0 : 1
+  // Cream: none either; the group sits on a tab (Bar.qml).
+  readonly property bool bare: Skin.mist || Skin.cream
+  color: Skin.neon ? "transparent" : root.bare ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, hover.hovered ? 0.08 : 0) : hover.hovered ? Qt.tint(Theme.island, Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.07)) : Theme.island
+  border.width: Skin.neon || root.bare ? 0 : 1
   // Light mode: the edge of the glass catching the light, white all round;
   // the faint dark halo below still holds the pill's shape on a pale wallpaper.
   border.color: Theme.isLight ? Qt.rgba(1, 1, 1, 0.42 + (hover.hovered ? 0.18 : 0)) : Qt.rgba(1, 1, 1, 0.16 + (hover.hovered ? 0.06 : 0))
 
   GlassSheen {
     radius: root.radius
-    visible: !Skin.neon && !Skin.mist
+    visible: !Skin.neon && !root.bare
   }
 
   // ------------------------------------------------------------ neon skin
@@ -138,7 +140,7 @@ Rectangle {
   }
 
   Repeater {
-    model: Skin.neon || Skin.mist ? [] : [[1.5, 0.08], [3, 0.04], [5, 0.018]]
+    model: Skin.neon || root.bare ? [] : [[1.5, 0.08], [3, 0.04], [5, 0.018]]
 
     delegate: Rectangle {
       required property var modelData

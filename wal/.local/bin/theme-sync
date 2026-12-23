@@ -107,6 +107,9 @@ except OSError:
     SKIN = "glass"
 NEON = SKIN == "neon"
 MIST = SKIN == "mist"
+# Cream only changes the shell: everything here is as in Glass, plus the blur
+# behind the island that its frosted finish shows.
+CREAM = SKIN == "cream"
 N_INK, N_FG, N_DIM, N_RAISED, N_BORDER = "#05060d", "#d9f6ff", "#8fb3c2", "#10141f", "#1b2a38"
 N_HAZARD, N_GOOD, N_CRIT = "#f7e94a", "#7dffb2", "#ff3d5a"
 
@@ -313,7 +316,8 @@ $islandBlur = true
         run("hyprctl", "reload")
         return
     # Glass: hyprland.conf's own values (the wallpaper colours) stand.
-    write(CACHE / "hypr-skin.conf", "# theme-sync: the Glass skin keeps hyprland.conf's own look.\n")
+    write(CACHE / "hypr-skin.conf", "# theme-sync: the Glass skin keeps hyprland.conf's own look.\n"
+          + ("$islandBlur = true\n" if CREAM else ""))
     write(CACHE / "hypr-colors.lua", f"""return {{
     active_a = "rgba({bare(ACCENT)}ee)",
     active_b = "rgba({bare(mix(ACCENT, FG, 0.45))}ee)",
@@ -322,6 +326,7 @@ $islandBlur = true
     group_inactive = "rgba({bare(RAISED)}ff)",
     text = "rgba({bare(FG)}ff)",
     text_on_active = "rgba({bare(ON_ACCENT)}ff)",
+    island_blur = {"true" if CREAM else "false"},
 }}
 """)
     run("hyprctl", "reload")
