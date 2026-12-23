@@ -23,8 +23,10 @@ The bar's icons are Material Symbols Rounded, also downloaded rather than stored
 here: run `bootstrap/install-icon-font.sh` once, then restart Quickshell.
 
 The bar has skins: the palette button at its right end opens a picker for Glass
-(the original), Neon (cyberpunk) and Mist (no pills or borders: the bar's text
-sits on the wallpaper and panels are soft fog), and remembers the choice
+(the original), Neon (cyberpunk), Mist (no pills or borders: the bar's text
+sits on the wallpaper and panels are soft fog) and Cream (a cream line along the
+top edge that the bar, the island and the panels grow out of; the rest of the
+desktop stays as in Glass; solid or frosted, chosen in the picker), and remembers the choice
 (`qs ipc call skin set neon` does the same from a shell). The rest of the
 desktop follows it through `theme-sync skin`: the terminal (colours, font,
 opacity), the starship prompt, the window borders and corners, btop, and

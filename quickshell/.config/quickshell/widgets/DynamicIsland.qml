@@ -68,10 +68,23 @@ PanelWindow {
   // ------------------------------------------------------------------ look
   // The island stays black in light mode too, so it carries its own inks
   // rather than Theme.fg (which is dark in light mode).
-  readonly property color ink: "#f4efe2"
-  readonly property color inkDim: Qt.rgba(0.96, 0.94, 0.89, 0.55)
-  readonly property color hot: Skin.neon ? Theme.neonLive : Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
-  readonly property color good: "#8ad79a"
+  // In the Cream skin it is paper like the rest of the bar, with dark inks,
+  // except where it shows something dark of its own: the parked window, the
+  // terminal's shape and the weather's sky.
+  readonly property bool paper: Skin.cream && mode !== "park" && mode !== "term" && mode !== "weather"
+  readonly property color ink: paper ? Theme.fg : "#f4efe2"
+  readonly property color inkDim: paper ? Theme.fgDim : Qt.rgba(0.96, 0.94, 0.89, 0.55)
+  // Lettering on a block of the accent.
+  readonly property color hotInk: paper ? Theme.cream : "#140f08"
+  readonly property color amber: paper ? Theme.warn : "#f0c674"
+  readonly property color rose: paper ? Theme.crit : "#f0808f"
+
+  // A faint raised surface on the island: light on black, ink on paper.
+  function veil(a) {
+    return root.paper ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, a * 0.75) : Qt.rgba(1, 1, 1, a);
+  }
+  readonly property color hot: Skin.neon ? Theme.neonLive : paper ? Theme.accent : Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
+  readonly property color good: paper ? Theme.good : "#8ad79a"
   readonly property int compactH: 28
   // The resting island's width, the same for the clock (every skin) and for
   // music. The widest face, Plain with its text date, fits inside it.
@@ -88,7 +101,8 @@ PanelWindow {
   property string view: ""
 
   // Cover colour when the track has one, otherwise the theme's accent.
-  property color tint: Media.hasCoverTint ? Media.coverTint : hot
+  // On paper a pale cover's colour is deepened until it reads.
+  property color tint: !Media.hasCoverTint ? hot : paper ? Qt.hsla(Math.max(0, Media.coverTint.hslHue), Media.coverTint.hslSaturation, Math.min(Skin.frosted ? 0.24 : 0.38, Media.coverTint.hslLightness), 1) : Media.coverTint
   Behavior on tint {
     ColorAnimation {
       duration: 700
@@ -778,7 +792,7 @@ PanelWindow {
   // The alert that was clicked open.
   property var alertShown: null
   readonly property var alertData: moment && moment.kind === "alert" ? moment : alertShown
-  readonly property color alertColor: alertData && !alertData.crit ? "#f0c674" : "#f0808f"
+  readonly property color alertColor: alertData && !alertData.crit ? root.amber : root.rose
 
   readonly property var inboxGroups: {
     const groups = [];
@@ -1146,7 +1160,7 @@ PanelWindow {
 
   // Each calendar's colour: the first is the accent; the rest come from a fixed
   // set, the ones furthest in hue from the accent first, so they never blend in.
-  readonly property var calPalette: ["#7ab8f5", "#8ad79a", "#c79af0", "#f0c674", "#f0808f"].map(h => Qt.color(h)).sort((a, b) => root.hueGap(b) - root.hueGap(a))
+  readonly property var calPalette: (Skin.cream ? ["#1f6fb5", "#2e7d32", "#7b3fb0", "#a35c00", "#c2334d"] : ["#7ab8f5", "#8ad79a", "#c79af0", "#f0c674", "#f0808f"]).map(h => Qt.color(h)).sort((a, b) => root.hueGap(b) - root.hueGap(a))
 
   function hueGap(c) {
     const d = Math.abs(c.hsvHue - root.hot.hsvHue);
@@ -1442,7 +1456,7 @@ PanelWindow {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-      strokeColor: Qt.rgba(1, 1, 1, 0.16)
+      strokeColor: root.veil(0.16)
       strokeWidth: ring.thickness
       fillColor: "transparent"
       PathAngleArc {
@@ -1505,7 +1519,7 @@ PanelWindow {
     // Neon: a strong chip is a dark button outlined and lettered in the
     // signal colour, like the control center's tiles, not a solid block.
     readonly property bool neonStrong: Skin.neon && strong
-    color: neonStrong ? Qt.rgba(root.hot.r, root.hot.g, root.hot.b, chipArea.containsMouse ? 0.26 : 0.14) : strong ? (chipArea.containsMouse ? Qt.lighter(root.hot, 1.1) : root.hot) : chipArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.11)
+    color: neonStrong ? Qt.rgba(root.hot.r, root.hot.g, root.hot.b, chipArea.containsMouse ? 0.26 : 0.14) : strong ? (chipArea.containsMouse ? Qt.lighter(root.hot, 1.1) : root.hot) : chipArea.containsMouse ? root.veil(0.2) : root.veil(0.11)
     border.width: neonStrong ? 1 : 0
     border.color: root.hot
 
@@ -1521,7 +1535,7 @@ PanelWindow {
       text: chip.label
       font.pixelSize: Theme.smallSize + 1
       font.bold: true
-      color: chip.neonStrong ? root.hot : chip.strong ? "#140f08" : root.ink
+      color: chip.neonStrong ? root.hot : chip.strong ? root.hotInk : root.ink
     }
 
     MouseArea {
@@ -1554,7 +1568,7 @@ PanelWindow {
     height: 24
     radius: Theme.corner(12)
     readonly property bool neonMain: Skin.neon && main
-    color: neonMain ? Qt.rgba(root.hot.r, root.hot.g, root.hot.b, pillMouse.containsMouse ? 0.26 : 0.14) : main ? root.hot : pillMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.09)
+    color: neonMain ? Qt.rgba(root.hot.r, root.hot.g, root.hot.b, pillMouse.containsMouse ? 0.26 : 0.14) : main ? root.hot : pillMouse.containsMouse ? root.veil(0.18) : root.veil(0.09)
     border.width: neonMain ? 1 : 0
     border.color: root.hot
 
@@ -1569,7 +1583,7 @@ PanelWindow {
       anchors.centerIn: parent
       text: pill.label
       font.pixelSize: Theme.smallSize + 1
-      color: pill.neonMain ? root.hot : pill.main ? "#140f08" : root.ink
+      color: pill.neonMain ? root.hot : pill.main ? root.hotInk : root.ink
     }
 
     MouseArea {
@@ -1656,7 +1670,7 @@ PanelWindow {
     // Only rendered while it can be seen; otherwise it would redraw on every
     // frame of every morph for nothing.
     layer.enabled: glow.visible
-    color: root.mode === "charging" ? root.good : root.mode === "player" || root.mode === "music" ? root.tint : root.mode === "alert" || root.mode === "alertCard" ? root.alertColor : root.mode === "claudeWaiting" ? "#f0c674" : root.hot
+    color: root.mode === "charging" ? root.good : root.mode === "player" || root.mode === "music" ? root.tint : root.mode === "alert" || root.mode === "alertCard" ? root.alertColor : root.mode === "claudeWaiting" ? root.amber : root.hot
   }
 
   MultiEffect {
@@ -1670,7 +1684,8 @@ PanelWindow {
     autoPaddingEnabled: true
     // The player's glow waits for the morph to finish; blurring a resizing
     // shape every frame is what made this stutter before.
-    opacity: root.mode === "charging" || (root.mode === "claudeWaiting" && root.settled) ? 0.7 : root.mode === "player" && root.settled && Media.hasCoverTint ? 0.42 : root.musicGlowing ? root.musicGlow : 0
+    // Not under frosted cream, where it would show through and muddy it.
+    opacity: Skin.frosted ? 0 : root.mode === "charging" || (root.mode === "claudeWaiting" && root.settled) ? 0.7 : root.mode === "player" && root.settled && Media.hasCoverTint ? 0.42 : root.musicGlowing ? root.musicGlow : 0
 
     // Quick while it follows the beat, slow for everything else.
     Behavior on opacity {
@@ -1685,13 +1700,13 @@ PanelWindow {
   // a soft halo, so the island keeps its shape on a black wallpaper too. Plain
   // outlines rather than a blur: they follow every resize for free, where
   // blurring a moving shape is what used to make the island stutter.
-  readonly property color rim: Qt.rgba(1, 1, 1, 0.2)
+  readonly property color rim: Skin.cream ? Qt.rgba(ink.r, ink.g, ink.b, 0.12) : Qt.rgba(1, 1, 1, 0.2)
 
   // What the island and its bubbles are made of: solid black, except in the
   // Mist skin, where the same shape is a dark smoked glass, tinted by the
   // wallpaper, that lets a little of what's behind it through. Not while it's
   // the terminal's or the TV's shape, which are solid themselves.
-  readonly property color body: Skin.mist ? Qt.rgba(Theme.base.r * 0.55, Theme.base.g * 0.55, Theme.base.b * 0.55, 0.78) : "#050403"
+  readonly property color body: paper ? Theme.cream : Skin.cream ? Theme.creamInk : Skin.mist ? Qt.rgba(Theme.base.r * 0.55, Theme.base.g * 0.55, Theme.base.b * 0.55, 0.78) : "#050403"
 
   // Neon skin (Skin.qml): the island keeps its black but trades the rounded
   // pill for cut corners, a neon underline and a glow in the colour of what
@@ -1734,7 +1749,7 @@ PanelWindow {
       }))
 
   Repeater {
-    model: root.neonCut ? root.neonRings : root.glassRings
+    model: root.neonCut ? root.neonRings : Skin.cream ? [] : root.glassRings
 
     delegate: Rectangle {
       required property var modelData
@@ -1776,6 +1791,36 @@ PanelWindow {
     }
   }
 
+  // Cream: the island hangs from the line on a tab of its own, which grows with
+  // it into every card, and the bubbles and dots beside it share a second one
+  // that starts underneath it.
+  Item {
+    anchors.fill: parent
+    visible: Skin.cream
+    layer.enabled: Skin.frosted
+    // Thicker behind an open card, which has paragraphs to read.
+    opacity: shape.height > 60 ? Theme.creamPanel : Theme.creamBar
+    Behavior on opacity {
+      NumberAnimation {
+        duration: Theme.motionBase
+      }
+    }
+
+    CreamTab {
+      readonly property real end: Math.max(root.bubblesRight, IdleInhibit.enabled ? dot.x + dot.width : 0, Privacy.micInUse ? micDot.x + micDot.width : 0, Privacy.camInUse ? camDot.x + camDot.width : 0)
+      visible: Skin.cream && end > shape.x + shape.width + 4
+      x: shape.x + shape.width / 2
+      width: end + 8 - x
+      height: Theme.creamLine + (Theme.creamTab - Theme.creamLine) * Skin.drop
+    }
+    CreamTab {
+      x: shape.x + root.nudge
+      width: shape.width
+      height: Math.max(Theme.creamLine, Theme.creamLine + (shape.y + shape.height + 1 - Theme.creamLine) * Skin.drop + islandDrop.y)
+      radius: shape.radius
+    }
+  }
+
   Rectangle {
     id: shape
 
@@ -1785,10 +1830,10 @@ PanelWindow {
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
     radius: root.neonCut ? 0 : Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : 30)
-    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" ? "#050403" : root.body
+    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" ? "#050403" : root.paper ? "transparent" : root.body
     border.width: root.neonCut ? 0 : 1
     // No rim while it's the terminal's shape, so the hand-over has no seam.
-    border.color: root.mode === "term" ? "transparent" : root.rim
+    border.color: root.mode === "term" || Skin.cream ? "transparent" : root.rim
     clip: true
     scale: tapArea.pressed ? 0.96 : 1
     transform: [
@@ -1942,7 +1987,8 @@ PanelWindow {
             return;
           // Not while covering the terminal: the light runs once the island
           // is back on its pill.
-          if (root.mode !== "term" && Math.abs(root.size[1] - pointerLight.lastHeight) > 12)
+          // Nor in Cream, where the card has no top edge to run along.
+          if (root.mode !== "term" && !Skin.cream && Math.abs(root.size[1] - pointerLight.lastHeight) > 12)
             landSweep.restart();
           pointerLight.lastHeight = root.size[1];
         }
@@ -2116,7 +2162,7 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         width: 1
         height: 14
-        color: Qt.rgba(1, 1, 1, 0.14)
+        color: root.veil(0.14)
       }
 
       Row {
@@ -2366,7 +2412,7 @@ PanelWindow {
               width: 130
               height: 4
               radius: Theme.corner(2)
-              color: Qt.rgba(1, 1, 1, 0.16)
+              color: root.veil(0.16)
 
               Rectangle {
                 height: parent.height
@@ -2441,7 +2487,7 @@ PanelWindow {
           anchors.centerIn: parent
           text: Icons.download
           font.pixelSize: Theme.iconSize + 5
-          color: "#140f08"
+          color: root.hotInk
         }
       }
 
@@ -2515,7 +2561,7 @@ PanelWindow {
         width: 52
         height: 52
         thickness: 3
-        tone: headphonesLayer.battery < 0.2 ? "#f0808f" : root.good
+        tone: headphonesLayer.battery < 0.2 ? root.rose : root.good
         progress: 1 - headphonesLayer.battery
         scale: headphonesLayer.shown ? 1 : 0.6
 
@@ -3027,7 +3073,7 @@ PanelWindow {
             width: 32
             height: 32
             radius: Theme.corner(16)
-            color: modelData.on ? root.hot : hot ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.09)
+            color: modelData.on ? root.hot : hot ? root.veil(0.2) : root.veil(0.09)
             scale: quickLayer.shown ? (root.quickHover === index ? 1.18 : 1) : 0.4
 
             Behavior on color {
@@ -3058,7 +3104,7 @@ PanelWindow {
               anchors.centerIn: parent
               text: quickButton.modelData.glyph
               font.pixelSize: Theme.iconSize
-              color: quickButton.modelData.on ? "#140f08" : root.ink
+              color: quickButton.modelData.on ? root.hotInk : root.ink
             }
 
             MouseArea {
@@ -3230,7 +3276,7 @@ PanelWindow {
             width: 28
             height: 28
             radius: Theme.corner(14)
-            color: tvReturnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.1)
+            color: tvReturnArea.containsMouse ? root.veil(0.22) : root.veil(0.1)
 
             Ink {
               anchors.centerIn: parent
@@ -3277,7 +3323,7 @@ PanelWindow {
                 width: 30
                 height: 30
                 radius: Theme.corner(15)
-                color: tvBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
+                color: tvBtnArea.containsMouse ? root.veil(0.18) : "transparent"
 
                 Ink {
                   anchors.centerIn: parent
@@ -3332,7 +3378,7 @@ PanelWindow {
               anchors.verticalCenter: parent.verticalCenter
               height: tvSeekArea.containsMouse ? 5 : 3
               radius: Theme.corner(height / 2)
-              color: Qt.rgba(1, 1, 1, 0.25)
+              color: root.veil(0.25)
               Behavior on height {
                 NumberAnimation {
                   duration: Theme.motionQuick
@@ -3412,14 +3458,14 @@ PanelWindow {
             font.pixelSize: 8
             font.bold: true
             font.letterSpacing: 0.5
-            color: "#140f08"
+            color: root.hotInk
           }
           Ink {
             anchors.horizontalCenter: parent.horizontalCenter
             text: meetingLayer.event ? Calendar.clock(meetingLayer.event.start) : ""
             font.pixelSize: Theme.smallSize + 1
             font.bold: true
-            color: "#140f08"
+            color: root.hotInk
           }
         }
       }
@@ -3496,7 +3542,7 @@ PanelWindow {
         y: 12 + (36 - height) / 2
         color: root.ink
         selectionColor: root.hot
-        selectedTextColor: "#140f08"
+        selectedTextColor: root.hotInk
         font.family: Theme.textFamily
         font.features: Theme.tabular
         font.pixelSize: Theme.fontSize + 4
@@ -3544,7 +3590,7 @@ PanelWindow {
           width: parent.width
           height: 46
           radius: Theme.corner(15)
-          color: Qt.rgba(1, 1, 1, 0.11)
+          color: root.veil(0.11)
 
           Behavior on y {
             NumberAnimation {
@@ -3575,7 +3621,7 @@ PanelWindow {
               width: 30
               height: 30
               radius: Theme.corner(9)
-              color: resultRow.modelData.icon ? "transparent" : Qt.rgba(1, 1, 1, 0.1)
+              color: resultRow.modelData.icon ? "transparent" : root.veil(0.1)
 
               IconImage {
                 anchors.fill: parent
@@ -3707,7 +3753,7 @@ PanelWindow {
             width: clearText.implicitWidth + 18
             height: 22
             radius: Theme.corner(11)
-            color: clearArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
+            color: clearArea.containsMouse ? root.veil(0.2) : root.veil(0.1)
 
             Ink {
               id: clearText
@@ -3749,7 +3795,7 @@ PanelWindow {
               width: parent.width - 18
               height: 14
               radius: Theme.corner(7)
-              color: Qt.rgba(1, 1, 1, 0.05)
+              color: root.veil(0.05)
             }
 
             Rectangle {
@@ -3757,7 +3803,7 @@ PanelWindow {
               width: parent.width
               height: parent.height - (note.more > 0 ? 5 : 0)
               radius: Theme.corner(14)
-              color: noteArea.containsMouse ? Qt.rgba(0.17, 0.17, 0.17, 1) : Qt.rgba(0.09, 0.09, 0.09, 1)
+              color: noteArea.containsMouse ? (root.paper ? "#e6dbc5" : Qt.rgba(0.17, 0.17, 0.17, 1)) : root.paper ? "#eee5d2" : Qt.rgba(0.09, 0.09, 0.09, 1)
 
               Behavior on color {
                 ColorAnimation {
@@ -3800,7 +3846,7 @@ PanelWindow {
                   anchors.centerIn: parent
                   visible: inboxIcon.status !== Image.Ready
                   text: Icons.bell
-                  color: "#140f08"
+                  color: root.hotInk
                 }
               }
 
@@ -3839,7 +3885,7 @@ PanelWindow {
                       width: stackLabel.implicitWidth + 12
                       height: 16
                       radius: Theme.corner(8)
-                      color: Qt.rgba(1, 1, 1, 0.14)
+                      color: root.veil(0.14)
 
                       Ink {
                         font.family: note.more > 0 ? Theme.textFamily : Theme.iconFamily
@@ -3884,7 +3930,7 @@ PanelWindow {
                 width: 22
                 height: 22
                 radius: Theme.corner(11)
-                color: dismissArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
+                color: dismissArea.containsMouse ? root.veil(0.18) : "transparent"
 
                 Ink {
                   font.family: Theme.iconFamily
@@ -3929,7 +3975,7 @@ PanelWindow {
                     width: Math.min(130, actionText.implicitWidth + 20)
                     height: 24
                     radius: Theme.corner(12)
-                    color: actionArea.containsMouse ? root.hot : Qt.rgba(1, 1, 1, 0.12)
+                    color: actionArea.containsMouse ? root.hot : root.veil(0.12)
 
                     Behavior on color {
                       ColorAnimation {
@@ -3944,7 +3990,7 @@ PanelWindow {
                       text: actionChip.modelData.text
                       textFormat: Text.PlainText
                       font.pixelSize: Theme.smallSize + 1
-                      color: actionArea.containsMouse ? "#140f08" : root.ink
+                      color: actionArea.containsMouse ? root.hotInk : root.ink
                     }
 
                     MouseArea {
@@ -3996,7 +4042,7 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         text: Icons.sparkle
         font.pixelSize: Theme.iconSize + 1
-        color: "#f0c674"
+        color: root.amber
       }
 
       Ink {
@@ -4073,7 +4119,7 @@ PanelWindow {
             width: (parent.width - 8) / 2
             height: parent.height
             radius: Theme.corner(20)
-            color: picked ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.04)
+            color: picked ? root.veil(0.14) : root.veil(0.04)
             border.width: picked ? 1.5 : 0
             border.color: root.hot
 
@@ -4133,7 +4179,7 @@ PanelWindow {
             width: shelfClearText.implicitWidth + 18
             height: 22
             radius: Theme.corner(11)
-            color: shelfClearArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
+            color: shelfClearArea.containsMouse ? root.veil(0.2) : root.veil(0.1)
 
             Ink {
               id: shelfClearText
@@ -4163,7 +4209,7 @@ PanelWindow {
             width: parent.width
             height: 46
             radius: Theme.corner(13)
-            color: shelfArea.containsMouse ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, 0.06)
+            color: shelfArea.containsMouse ? root.veil(0.11) : root.veil(0.06)
 
             // Drag this row out onto anything that takes files.
             Item {
@@ -4195,7 +4241,7 @@ PanelWindow {
               width: 32
               height: 32
               radius: Theme.corner(8)
-              color: Qt.rgba(1, 1, 1, 0.1)
+              color: root.veil(0.1)
 
               Image {
                 anchors.fill: parent
@@ -4235,7 +4281,7 @@ PanelWindow {
               height: 26
               radius: Theme.corner(13)
               visible: Phone.connected
-              color: shelfPhoneArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
+              color: shelfPhoneArea.containsMouse ? root.veil(0.18) : "transparent"
 
               Ink {
                 font.family: Theme.iconFamily
@@ -4261,7 +4307,7 @@ PanelWindow {
               width: 26
               height: 26
               radius: Theme.corner(13)
-              color: shelfCopyArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
+              color: shelfCopyArea.containsMouse ? root.veil(0.18) : "transparent"
 
               Ink {
                 font.family: Theme.iconFamily
@@ -4287,7 +4333,7 @@ PanelWindow {
               width: 26
               height: 26
               radius: Theme.corner(13)
-              color: shelfRemoveArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
+              color: shelfRemoveArea.containsMouse ? root.veil(0.18) : "transparent"
 
               Ink {
                 font.family: Theme.iconFamily
@@ -4359,7 +4405,7 @@ PanelWindow {
             width: askBtnText.implicitWidth + 18
             height: 24
             radius: Theme.corner(12)
-            color: askBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
+            color: askBtnArea.containsMouse ? root.veil(0.2) : root.veil(0.1)
 
             Ink {
               id: askBtnText
@@ -4407,7 +4453,7 @@ PanelWindow {
           font.family: Theme.textFamily
           font.features: Theme.tabular
           font.pixelSize: Theme.fontSize
-          color: AiChat.error ? "#f0808f" : root.answer.length > 0 ? root.ink : root.inkDim
+          color: AiChat.error ? root.rose : root.answer.length > 0 ? root.ink : root.inkDim
         }
       }
     }
@@ -4434,7 +4480,7 @@ PanelWindow {
         anchors.verticalCenter: parent.verticalCenter
         width: 1
         height: 14
-        color: Qt.rgba(1, 1, 1, 0.14)
+        color: root.veil(0.14)
       }
 
       Row {
@@ -4672,7 +4718,7 @@ PanelWindow {
           height: 24
           radius: Theme.corner(12)
           visible: Weather.days.length > 0
-          color: wxToggleArea.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.12)
+          color: wxToggleArea.containsMouse ? root.veil(0.22) : root.veil(0.12)
           scale: wxToggleArea.pressed ? 0.92 : 1
 
           Behavior on scale {
@@ -4832,7 +4878,7 @@ PanelWindow {
           width: 192
           height: 192
           radius: Theme.corner(12)
-          color: WifiShare.path.length > 0 ? "white" : Qt.rgba(1, 1, 1, 0.08)
+          color: WifiShare.path.length > 0 ? "white" : root.veil(0.08)
 
           Image {
             anchors.fill: parent
@@ -4947,7 +4993,7 @@ PanelWindow {
               height: 32
               radius: Theme.corner(16)
               opacity: off ? 0.4 : 1
-              color: swArea.containsMouse && !off ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, modelData.id === "toggle" ? 0.16 : 0.1)
+              color: swArea.containsMouse && !off ? root.veil(0.2) : root.veil(modelData.id === "toggle" ? 0.16 : 0.1)
               scale: swArea.pressed && !off ? 0.92 : 1
 
               Behavior on scale {
@@ -5095,7 +5141,7 @@ PanelWindow {
             width: parent.width
             height: 38
             radius: Theme.corner(13)
-            color: memoArea.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : "transparent"
+            color: memoArea.containsMouse ? root.veil(0.09) : "transparent"
             opacity: modelData.done ? 0.45 : 1
 
             // The row settles to its faded state once the line has crossed.
@@ -5132,7 +5178,7 @@ PanelWindow {
                 radius: Theme.corner(7.5)
                 color: "transparent"
                 border.width: 1.5
-                border.color: Qt.rgba(0.96, 0.94, 0.89, 0.55)
+                border.color: root.inkDim
                 opacity: memoItem.modelData.done ? 0 : 1
 
                 Behavior on opacity {
@@ -5164,7 +5210,7 @@ PanelWindow {
                 text: "✓"
                 font.pixelSize: 10
                 font.bold: true
-                color: "#140f08"
+                color: root.hotInk
                 opacity: memoItem.modelData.done ? 1 : 0
                 scale: memoItem.modelData.done ? 1 : 0.3
 
@@ -5259,7 +5305,7 @@ PanelWindow {
                 height: 22
                 radius: Theme.corner(11)
                 visible: memoArea.containsMouse || memoRemove.containsMouse
-                color: memoRemove.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
+                color: memoRemove.containsMouse ? root.veil(0.18) : "transparent"
 
                 Ink {
                   anchors.centerIn: parent
@@ -5332,7 +5378,7 @@ PanelWindow {
             text: "DONE?"
             font.pixelSize: Theme.smallSize
             font.bold: true
-            color: "#140f08"
+            color: root.hotInk
           }
         }
       }
@@ -5395,7 +5441,7 @@ PanelWindow {
             text: root.alertData ? root.alertData.value : ""
             font.pixelSize: Theme.smallSize
             font.bold: true
-            color: "#140f08"
+            color: root.hotInk
           }
         }
       }
@@ -5441,7 +5487,7 @@ PanelWindow {
               text: root.alertData ? root.alertData.value : ""
               font.pixelSize: Theme.smallSize
               font.bold: true
-              color: "#140f08"
+              color: root.hotInk
             }
           }
         }
@@ -5467,7 +5513,7 @@ PanelWindow {
               width: alertBtnText.implicitWidth + 24
               height: 26
               radius: Theme.corner(13)
-              color: alertBtnArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
+              color: alertBtnArea.containsMouse ? root.veil(0.2) : root.veil(0.1)
 
               Ink {
                 id: alertBtnText
@@ -5617,7 +5663,7 @@ PanelWindow {
               width: 26
               height: 26
               radius: Theme.corner(13)
-              color: monthArrowArea.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+              color: monthArrowArea.containsMouse ? root.veil(0.14) : "transparent"
 
               Ink {
                 font.family: Theme.iconFamily
@@ -5714,7 +5760,7 @@ PanelWindow {
                 width: 27
                 height: 27
                 radius: Theme.corner(13.5)
-                color: dateCell.modelData.today ? root.hot : dateArea.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+                color: dateCell.modelData.today ? root.hot : dateArea.containsMouse ? root.veil(0.14) : "transparent"
                 border.width: dateCell.modelData.picked && !dateCell.modelData.today ? 1.5 : 0
                 border.color: root.hot
 
@@ -5723,7 +5769,7 @@ PanelWindow {
                   anchors.verticalCenterOffset: dateCell.modelData.cals.length > 0 ? -2 : 0
                   text: dateCell.modelData.day
                   font.bold: dateCell.modelData.today
-                  color: dateCell.modelData.today ? "#140f08" : dateCell.modelData.inMonth ? root.ink : Qt.rgba(0.96, 0.94, 0.89, 0.28)
+                  color: dateCell.modelData.today ? root.hotInk : dateCell.modelData.inMonth ? root.ink : Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.28)
                 }
 
                 // Something on this day: one dot per calendar, in its colour.
@@ -5742,7 +5788,7 @@ PanelWindow {
                       width: 4
                       height: 4
                       radius: Theme.corner(2)
-                      color: dateCell.modelData.today && modelData === 0 ? "#140f08" : root.calColor(modelData)
+                      color: dateCell.modelData.today && modelData === 0 ? root.hotInk : root.calColor(modelData)
                     }
                   }
                 }
@@ -5769,7 +5815,7 @@ PanelWindow {
           anchors.topMargin: 10
           height: 28
           radius: Theme.corner(14)
-          color: Qt.rgba(1, 1, 1, 0.07)
+          color: root.veil(0.07)
           clip: true
 
           component TickerRow: Row {
@@ -5794,7 +5840,7 @@ PanelWindow {
                 Ink {
                   text: (quote.change >= 0 ? "+" : "") + quote.change.toFixed(1) + "%"
                   font.pixelSize: Theme.smallSize + 1
-                  color: quote.change >= 0 ? root.good : "#f0808f"
+                  color: quote.change >= 0 ? root.good : root.rose
                 }
               }
             }
@@ -5858,7 +5904,7 @@ PanelWindow {
               width: parent.width
               height: 26
               radius: Theme.corner(9)
-              color: isNext ? Qt.rgba(1, 1, 1, 0.07) : eventArea.containsMouse && modelData.link ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+              color: isNext ? root.veil(0.07) : eventArea.containsMouse && modelData.link ? root.veil(0.05) : "transparent"
               opacity: isPast ? 0.45 : 1
 
               Rectangle {
@@ -5961,7 +6007,7 @@ PanelWindow {
               width: focusText.implicitWidth + 18
               height: 24
               radius: Theme.corner(12)
-              color: focusArea.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
+              color: focusArea.containsMouse ? root.veil(0.2) : root.veil(0.1)
               scale: focusArea.pressed ? 0.9 : 1
 
               Behavior on scale {
@@ -6111,7 +6157,7 @@ PanelWindow {
             width: parent.width - 90
             height: 4
             radius: Theme.corner(2)
-            color: Qt.rgba(1, 1, 1, 0.14)
+            color: root.veil(0.14)
 
             Rectangle {
               width: Media.length > 0 ? parent.width * Math.min(1, Media.position / Media.length) : 0
@@ -6230,7 +6276,7 @@ PanelWindow {
               width: main ? 40 : 32
               height: width
               radius: Theme.corner(width / 2)
-              color: ctlArea.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : main ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+              color: ctlArea.containsMouse ? root.veil(0.14) : main ? root.veil(0.08) : "transparent"
               scale: ctlArea.pressed ? 0.84 : 1
 
               Behavior on scale {
@@ -6308,7 +6354,7 @@ PanelWindow {
           width: 160
           height: 6
           radius: Theme.corner(3)
-          color: Qt.rgba(1, 1, 1, 0.14)
+          color: root.veil(0.14)
 
           Rectangle {
             width: Math.max(height, parent.width * levelLayer.value)
@@ -6371,7 +6417,7 @@ PanelWindow {
           width: chipText.implicitWidth + 14
           height: 18
           radius: Theme.corner(9)
-          color: toastLayer.m.on ? root.hot : Qt.rgba(1, 1, 1, 0.14)
+          color: toastLayer.m.on ? root.hot : root.veil(0.14)
 
           Ink {
             id: chipText
@@ -6379,7 +6425,7 @@ PanelWindow {
             text: toastLayer.m.state
             font.pixelSize: Theme.smallSize
             font.bold: true
-            color: toastLayer.m.on ? "#140f08" : root.ink
+            color: toastLayer.m.on ? root.hotInk : root.ink
           }
         }
       }
@@ -6414,7 +6460,7 @@ PanelWindow {
             radius: Theme.corner(6)
             color: modelData
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.2)
+            border.color: root.veil(0.2)
             scale: popped ? 1 : 0
 
             Behavior on scale {
@@ -6524,9 +6570,9 @@ PanelWindow {
           width: 76
           height: 46
           radius: Theme.corner(9)
-          color: Qt.rgba(1, 1, 1, 0.1)
+          color: root.veil(0.1)
           border.width: 1
-          border.color: Qt.rgba(1, 1, 1, 0.2)
+          border.color: root.veil(0.2)
           rotation: shotLayer.shown ? 0 : -6
           scale: shotLayer.shown ? 1 : 0.6
 
@@ -6603,16 +6649,16 @@ PanelWindow {
           width: visible ? 26 : 0
           height: 26
           radius: Theme.corner(8)
-          color: !clipLayer.d ? "transparent" : clipLayer.d.swatch ? clipLayer.d.swatch : clipLayer.d.tone === "good" ? root.good : clipLayer.d.tone === "dim" ? Qt.rgba(1, 1, 1, 0.12) : root.hot
+          color: !clipLayer.d ? "transparent" : clipLayer.d.swatch ? clipLayer.d.swatch : clipLayer.d.tone === "good" ? root.good : clipLayer.d.tone === "dim" ? root.veil(0.12) : root.hot
           border.width: 1
-          border.color: Qt.rgba(1, 1, 1, 0.18)
+          border.color: root.veil(0.18)
 
           Ink {
             anchors.centerIn: parent
             visible: clipLayer.d && !clipLayer.d.swatch
             text: clipLayer.d && clipLayer.d.badge ? clipLayer.d.badge : ""
             font.bold: true
-            color: clipLayer.d && clipLayer.d.tone === "dim" ? root.inkDim : "#140f08"
+            color: clipLayer.d && clipLayer.d.tone === "dim" ? root.inkDim : root.hotInk
           }
         }
 
@@ -6729,7 +6775,7 @@ PanelWindow {
             visible: noteIcon.status !== Image.Ready
             text: Icons.bell
             font.pixelSize: Theme.iconSize + 4
-            color: "#140f08"
+            color: root.hotInk
           }
         }
 
@@ -6775,7 +6821,7 @@ PanelWindow {
             anchors.centerIn: parent
             text: Icons.ai
             font.pixelSize: Theme.iconSize + 4
-            color: "#140f08"
+            color: root.hotInk
           }
         }
 
@@ -6843,7 +6889,7 @@ PanelWindow {
     radius: Theme.corner(height / 2)
     color: root.body
     border.width: 1
-    border.color: Qt.rgba(1, 1, 1, 0.1)
+    border.color: root.veil(0.1)
     opacity: 0
     visible: opacity > 0.01
     z: 30
@@ -6927,7 +6973,7 @@ PanelWindow {
       width: root.compactH
       height: root.compactH
       radius: Skin.neon ? 0 : height / 2
-      color: Skin.neon ? "transparent" : root.body
+      color: Skin.neon || root.paper ? "transparent" : root.body
       border.width: Skin.neon ? 0 : 1
       border.color: root.rim
       opacity: bub.on && !bub.absorbed ? 1 : 0
@@ -6990,7 +7036,7 @@ PanelWindow {
       radius: Theme.corner(11)
       color: root.body
       border.width: 1
-      border.color: Qt.rgba(1, 1, 1, 0.08)
+      border.color: root.veil(0.08)
       opacity: bubArea.containsMouse && bub.on && bub.showTip ? 1 : 0
       visible: opacity > 0.01
 
@@ -7228,7 +7274,7 @@ PanelWindow {
         text: Phone.battery >= 0 ? Phone.battery : ""
         font.pixelSize: Theme.smallSize
         font.bold: true
-        color: "#f0808f"
+        color: root.rose
       }
     }
 
@@ -7306,7 +7352,7 @@ PanelWindow {
   PrivacyDot {
     id: micDot
     x: (IdleInhibit.enabled ? dot.x + dot.width : root.bubblesRight) + 6
-    color: "#8ad79a"
+    color: root.good
     on: Privacy.micInUse
     label: "Microphone · " + Privacy.micApps.join(", ")
   }

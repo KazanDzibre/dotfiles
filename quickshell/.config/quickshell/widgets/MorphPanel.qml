@@ -297,6 +297,18 @@ PanelWindow {
     opacity: Math.min(1, root.progress * 1.6)
   }
 
+  // Cream: the panel is the bar's tab grown longer, still hanging from the line
+  // and, on the right, still against the screen's edge.
+  CreamTab {
+    visible: Skin.cream && shape.visible
+    opacity: Theme.creamPanel
+    x: shape.x
+    width: root.fromLeft ? shape.width : root.width - shape.x
+    height: shape.y + shape.height
+    radius: shape.radius
+    flushRight: !root.fromLeft
+  }
+
   Rectangle {
     id: shape
 
@@ -308,14 +320,14 @@ PanelWindow {
     radius: Skin.neon ? 0 : Math.min(height / 2, 22)
     clip: true
 
-    color: Skin.neon || Skin.mist ? "transparent" : Theme.glassPanel
-    border.width: Skin.neon || Skin.mist ? 0 : 1
+    color: Skin.neon || Skin.mist || Skin.cream ? "transparent" : Theme.glassPanel
+    border.width: Skin.neon || Skin.mist || Skin.cream ? 0 : 1
     // Light mode: a thin dark line outside and a bright one just inside, the
     // two faces of a pane's edge, so it shows over white pages as well.
     border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
 
     Rectangle {
-      visible: Theme.isLight && !Skin.neon
+      visible: Theme.isLight && !Skin.neon && !Skin.cream
       anchors.fill: parent
       anchors.margins: 1
       radius: Math.max(0, parent.radius - 1)
@@ -327,7 +339,7 @@ PanelWindow {
     GlassSheen {
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
-      visible: !Skin.neon && !Skin.mist
+      visible: !Skin.neon && !Skin.mist && !Skin.cream
     }
 
     // Neon skin: a dark cut-corner slab, cyan hairline round it and a solid

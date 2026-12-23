@@ -37,7 +37,7 @@ Rectangle {
   }
 
   GlassSheen {
-    visible: root.standalone && !Skin.neon && !Skin.mist
+    visible: root.standalone && !Skin.neon && !Skin.mist && !Skin.cream
     radius: root.radius
     reach: Math.min(0.55, 50 / Math.max(1, root.height))
   }

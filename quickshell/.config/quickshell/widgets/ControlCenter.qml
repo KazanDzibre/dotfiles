@@ -498,14 +498,24 @@ MorphPanel {
       onToggled: ClockStyle.next()
     }
 
-    // Not in Mist, which is always dark.
+    // Not in Mist, which is always dark, or Cream, which is always light.
     Tile {
-      visible: !Skin.mist
+      visible: !Skin.mist && !Skin.cream
       on: !Theme.isLight
       glyph: Theme.isLight ? Icons.sun : Icons.moon
       label: "Dark mode"
       sub: Theme.isLight ? "Light" : "From wallpaper"
       onToggled: Theme.toggleMode()
+    }
+
+    // In its place in Cream: solid paper or frosted.
+    Tile {
+      visible: Skin.cream
+      on: Skin.frosted
+      glyph: Icons.palette
+      label: "Frosted"
+      sub: Skin.frosted ? "See-through" : "Solid cream"
+      onToggled: Skin.setFinish(Skin.frosted ? "solid" : "frosted")
     }
   }
 

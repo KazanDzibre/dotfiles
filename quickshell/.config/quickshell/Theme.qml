@@ -24,9 +24,12 @@ Singleton {
   property string mode: "dark"
   // The Neon skin is always dark: its glow means nothing on a pale ground.
   // So is Mist: pale fog over pale snow would leave nothing to read against.
-  readonly property bool isLight: mode === "light" && !Skin.neon && !Skin.mist
+  // Cream is paper, so it is always light.
+  readonly property bool isLight: Skin.cream || (mode === "light" && !Skin.neon && !Skin.mist)
 
   function toggleMode() {
+    if (Skin.cream)
+      return;
     root.mode = root.isLight ? "dark" : "light";
     modeFile.setText(root.mode);
   }
@@ -217,16 +220,33 @@ Singleton {
   }
   readonly property color fog: Qt.rgba(mistDeep.r, mistDeep.g, mistDeep.b, 0.9)
 
+  // ----------------------------------------------------------- cream skin
+  // Paper and warm ink, the same on every wallpaper; only the accent follows
+  // it (light mode's, dark enough to read here). creamLine is the thickness of
+  // the line along the top of the screen, creamTab how far down the bar's tabs
+  // hang from it (CreamTab.qml).
+  readonly property color cream: "#f7f0e1"
+  readonly property color creamInk: "#2a231a"
+  // A whole number of pixels at the laptop's 1.2 scale when frosted, where the
+  // line and what hangs from it meet edge to edge instead of overlapping.
+  readonly property int creamLine: Skin.frosted ? 5 : 4
+  // Frosted: how much of the cream is left, on the bar and (more, for reading)
+  // on panels and cards. Above 0.5, where the island's blur starts. The inks
+  // and accent below are deeper too, as a dark wallpaper greys the cream.
+  readonly property real creamBar: Skin.frosted ? 0.62 : 1
+  readonly property real creamPanel: Skin.frosted ? 0.8 : 1
+  readonly property int creamTab: 32
+
   // ----------------------------------------------------------- the four roots
-  readonly property color base: Skin.neon ? neonInk : Skin.mist ? mistDeep : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
+  readonly property color base: Skin.cream ? cream : Skin.neon ? neonInk : Skin.mist ? mistDeep : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
 
-  readonly property color fg: Skin.neon ? Qt.tint("#eef2f5", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.14)) : Skin.mist ? Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.72)) : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
+  readonly property color fg: Skin.cream ? creamInk : Skin.neon ? Qt.tint("#eef2f5", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.14)) : Skin.mist ? Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.72)) : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
 
-  readonly property color fgDim: Skin.neon ? Qt.tint("#8a99a3", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.22)) : Skin.mist ? Qt.tint(fg, Qt.rgba(mistDeep.r, mistDeep.g, mistDeep.b, 0.34)) : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
+  readonly property color fgDim: Skin.frosted ? "#463d31" : Skin.cream ? "#6f6454" : Skin.neon ? Qt.tint("#8a99a3", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.22)) : Skin.mist ? Qt.tint(fg, Qt.rgba(mistDeep.r, mistDeep.g, mistDeep.b, 0.34)) : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
 
   // Dark mode forces the accent bright enough to read on near-black; light mode
   // forces it dark enough to read on near-white. Same hue either way.
-  readonly property color accent: Skin.neon ? neonInfo : Skin.mist ? mistAccent : isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
+  readonly property color accent: Skin.frosted ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), 0.42, 1.0) : Skin.neon ? neonInfo : Skin.mist ? mistAccent : isLight ? Qt.hsva(accentHue, Math.max(0.45, Math.min(1.0, accentRaw.hsvSaturation * 1.25)), Math.min(0.60, Math.max(0.34, accentRaw.hsvValue)), 1.0) : Qt.hsva(accentHue, Math.min(1.0, accentRaw.hsvSaturation * 1.15), Math.max(0.78, accentRaw.hsvValue), 1.0)
 
   // ---------------------------------------------------------- derived tones
   // All relative to the four above, so they follow the mode automatically.
@@ -237,20 +257,20 @@ Singleton {
   // through or it reads as plastic. Panels carry paragraphs of dark text, so
   // they frost a little more than the bar's pills (glassPanel).
   readonly property color island: Skin.neon ? Qt.rgba(0.02, 0.024, 0.05, 0.86) : Qt.rgba(base.r, base.g, base.b, isLight ? 0.26 : 0.36)
-  readonly property color glassPanel: Skin.neon ? island : Skin.mist ? fog : Qt.rgba(base.r, base.g, base.b, isLight ? 0.2 : 0.36)
+  readonly property color glassPanel: Skin.cream ? Qt.rgba(cream.r, cream.g, cream.b, creamPanel) : Skin.neon ? island : Skin.mist ? fog : Qt.rgba(base.r, base.g, base.b, isLight ? 0.2 : 0.36)
   // Light mode: tiles and hovers are brighter panes of glass on the frost
   // (white), not grey ink, which turned a panel full of tiles into a solid slab.
-  readonly property color raised: isLight ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(fg.r, fg.g, fg.b, Skin.mist ? 0.08 : 0.13)
-  readonly property color hover: isLight ? Qt.rgba(1, 1, 1, 0.52) : Qt.rgba(fg.r, fg.g, fg.b, 0.16)
+  readonly property color raised: Skin.cream ? Qt.rgba(fg.r, fg.g, fg.b, 0.07) : isLight ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(fg.r, fg.g, fg.b, Skin.mist ? 0.08 : 0.13)
+  readonly property color hover: Skin.cream ? Qt.rgba(fg.r, fg.g, fg.b, 0.12) : isLight ? Qt.rgba(1, 1, 1, 0.52) : Qt.rgba(fg.r, fg.g, fg.b, 0.16)
   readonly property color border: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.13 : 0.09)
   readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, isLight ? 0.16 : 0.20)
 
   // Status colours are fixed per mode — a low battery has to read as "low"
   // whatever the wallpaper is doing — but the pastels that work on black are
   // invisible on white, so each has a darker twin.
-  readonly property color good: Skin.neon ? "#7dffb2" : isLight ? "#2e7d32" : "#a6e3a1"
-  readonly property color warn: Skin.neon ? neonHazard : isLight ? "#a35c00" : "#f9e2af"
-  readonly property color crit: Skin.neon ? "#ff3d5a" : isLight ? "#c62828" : "#f38ba8"
+  readonly property color good: Skin.frosted ? "#17501b" : Skin.neon ? "#7dffb2" : isLight ? "#2e7d32" : "#a6e3a1"
+  readonly property color warn: Skin.frosted ? "#6e3e00" : Skin.neon ? neonHazard : isLight ? "#a35c00" : "#f9e2af"
+  readonly property color crit: Skin.frosted ? "#961a1a" : Skin.neon ? "#ff3d5a" : isLight ? "#c62828" : "#f38ba8"
 
   // ------------------------------------------------------------- dimensions
   // The display is 1920x1200 at scale 1.5, so only 1280x800 logical pixels.

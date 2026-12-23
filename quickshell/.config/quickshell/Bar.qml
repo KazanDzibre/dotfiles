@@ -90,6 +90,48 @@ Scope {
         onPressed: IdleInhibit.toggle()
       }
 
+      // The Cream skin: a line across the whole top edge, and a tab grown out
+      // of it under each group. The island draws its own (DynamicIsland.qml).
+      // One layer, so the finish's opacity applies to the whole piece.
+      Item {
+        anchors.fill: parent
+        visible: Skin.cream
+        opacity: Theme.creamBar
+        layer.enabled: Skin.frosted
+
+        Rectangle {
+          visible: Skin.cream
+          width: parent.width
+          height: Theme.creamLine
+          color: Theme.cream
+        }
+        CreamTab {
+          flushLeft: true
+          width: leftRow.x + leftRow.width + 8
+          height: Theme.creamLine + (Theme.creamTab - Theme.creamLine) * Skin.drop
+
+          Behavior on width {
+            NumberAnimation {
+              duration: 220
+              easing.type: Easing.OutCubic
+            }
+          }
+        }
+        CreamTab {
+          flushRight: true
+          x: bar.width - width
+          width: bar.width - rightRow.x + 8
+          height: Theme.creamLine + (Theme.creamTab - Theme.creamLine) * Skin.drop
+
+          Behavior on width {
+            NumberAnimation {
+              duration: 220
+              easing.type: Easing.OutCubic
+            }
+          }
+        }
+      }
+
       // The Mist skin's faint ground behind the two groups.
       BarMist {
         screen: bar.screen

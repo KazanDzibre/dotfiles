@@ -11,7 +11,8 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 460
+  // The previews are drawn to a fixed scale, so the card widens with them.
+  cardWidth: 28 + 136 * Skin.skins.length + 12 * (Skin.skins.length - 1)
   contentSpacing: 12
 
   readonly property real tileWidth: (cardWidth - 28 - 12 * (Skin.skins.length - 1)) / Skin.skins.length
@@ -39,11 +40,13 @@ MorphPanel {
         readonly property bool glass: modelData.id === "glass"
         readonly property bool neon: modelData.id === "neon"
         readonly property bool mist: modelData.id === "mist"
+        readonly property bool cream: modelData.id === "cream"
+        readonly property color line: cream ? Theme.creamInk : "#ffffff"
 
         // That skin's own colours, whichever one is on now.
-        readonly property color ground: neon ? Qt.rgba(0.012, 0.016, 0.035, 0.95) : mist ? Theme.fog : Qt.rgba(Theme.walBg.r, Theme.walBg.g, Theme.walBg.b, 0.55)
-        readonly property color edge: neon ? Theme.neonInfo : Qt.rgba(1, 1, 1, 0.3)
-        readonly property color mark: neon ? Theme.neonInfo : mist ? Theme.mistAccent : Theme.accentRaw
+        readonly property color ground: cream ? Theme.cream : neon ? Qt.rgba(0.012, 0.016, 0.035, 0.95) : mist ? Theme.fog : Qt.rgba(Theme.walBg.r, Theme.walBg.g, Theme.walBg.b, 0.55)
+        readonly property color edge: cream ? "transparent" : neon ? Theme.neonInfo : Qt.rgba(1, 1, 1, 0.3)
+        readonly property color mark: cream ? Qt.hsva(Theme.accentHue, Math.max(0.45, Theme.accentRaw.hsvSaturation), 0.6, 1) : neon ? Theme.neonInfo : mist ? Theme.mistAccent : Theme.accentRaw
 
         width: root.tileWidth
         height: frame.height + 8 + label.height
@@ -71,13 +74,22 @@ MorphPanel {
             sourceSize.width: 360
           }
 
+          // Cream's line.
+          Rectangle {
+            visible: tile.cream
+            width: parent.width
+            height: 3
+            color: Theme.cream
+          }
+
           // Workspaces, the island and the status, as that skin's bar has them.
           Rectangle {
-            x: 5
-            y: 5
-            width: 32
-            height: 9
+            x: tile.cream ? 0 : 5
+            y: tile.cream ? 0 : 5
+            width: tile.cream ? 38 : 32
+            height: tile.cream ? 14 : 9
             radius: tile.glass ? height / 2 : 0
+            bottomRightRadius: tile.cream ? 6 : radius
             color: tile.mist ? "transparent" : tile.ground
             border.width: tile.mist ? 0 : 1
             border.color: tile.edge
@@ -93,28 +105,30 @@ MorphPanel {
                   width: index === 0 ? 9 : 4
                   height: tile.mist && index === 0 ? 2 : 4
                   radius: tile.neon ? 0 : height / 2
-                  color: index === 0 ? tile.mark : Qt.rgba(1, 1, 1, 0.75)
+                  color: index === 0 ? tile.mark : Qt.rgba(tile.line.r, tile.line.g, tile.line.b, 0.75)
                 }
               }
             }
           }
           Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 5
+            y: tile.cream ? 0 : 5
             width: 30
-            height: 9
+            height: tile.cream ? 14 : 9
             radius: tile.neon ? 0 : height / 2
-            color: tile.mist ? Qt.rgba(0.03, 0.03, 0.04, 0.78) : "#050403"
+            topLeftRadius: tile.cream ? 0 : radius
+            topRightRadius: tile.cream ? 0 : radius
+            color: tile.cream ? Theme.cream : tile.mist ? Qt.rgba(0.03, 0.03, 0.04, 0.78) : "#050403"
             border.width: 1
             border.color: tile.neon ? tile.edge : Qt.rgba(1, 1, 1, 0.2)
           }
 
           // A panel with a couple of lines and a switch.
           Item {
-            x: parent.width - width - (tile.mist ? 10 : 6)
-            y: 20
+            x: parent.width - width - (tile.cream ? 0 : tile.mist ? 10 : 6)
+            y: tile.cream ? 0 : 20
             width: 54
-            height: 46
+            height: tile.cream ? 60 : 46
 
             FogSurface {
               visible: tile.mist
@@ -124,7 +138,8 @@ MorphPanel {
             Rectangle {
               anchors.fill: parent
               visible: !tile.mist
-              radius: tile.neon ? 0 : 7
+              radius: tile.neon || tile.cream ? 0 : 7
+              bottomLeftRadius: tile.cream ? 9 : radius
               color: tile.ground
               border.width: 1
               border.color: tile.edge
@@ -137,7 +152,7 @@ MorphPanel {
             }
             Column {
               x: 6
-              y: 8
+              y: tile.cream ? 18 : 8
               spacing: 6
               Repeater {
                 model: 3
@@ -150,14 +165,14 @@ MorphPanel {
                     width: index === 1 ? 18 : 24
                     height: 3
                     radius: tile.neon ? 0 : 1.5
-                    color: Qt.rgba(1, 1, 1, 0.75)
+                    color: Qt.rgba(tile.line.r, tile.line.g, tile.line.b, 0.75)
                   }
                   Rectangle {
                     anchors.right: parent.right
                     width: 11
                     height: 6
                     radius: tile.neon ? 0 : 3
-                    color: index === 1 ? Qt.rgba(1, 1, 1, 0.25) : tile.mark
+                    color: index === 1 ? Qt.rgba(tile.line.r, tile.line.g, tile.line.b, 0.25) : tile.mark
                   }
                 }
               }
@@ -200,6 +215,56 @@ MorphPanel {
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: Skin.set(tile.modelData.id)
+        }
+      }
+    }
+  }
+
+  // Cream's two finishes, only while it is on.
+  Row {
+    visible: Skin.cream
+    spacing: 8
+
+    Text {
+      renderType: Theme.textRender
+      anchors.verticalCenter: parent.verticalCenter
+      text: "Finish"
+      rightPadding: 6
+      font.family: Theme.textFamily
+      font.pixelSize: Theme.fontSize
+      color: Theme.fgDim
+    }
+
+    Repeater {
+      model: [["solid", "Solid"], ["frosted", "Frosted"]]
+
+      delegate: Rectangle {
+        id: chip
+
+        required property var modelData
+        readonly property bool current: Skin.finish === modelData[0]
+
+        width: chipText.implicitWidth + 26
+        height: 28
+        radius: height / 2
+        color: current ? Theme.accent : chipArea.containsMouse ? Theme.hover : Theme.raised
+
+        Text {
+          id: chipText
+          renderType: Theme.textRender
+          anchors.centerIn: parent
+          text: chip.modelData[1]
+          font.family: Theme.textFamily
+          font.pixelSize: Theme.fontSize
+          color: chip.current ? Theme.base : Theme.fg
+        }
+
+        MouseArea {
+          id: chipArea
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: Skin.setFinish(chip.modelData[0])
         }
       }
     }

@@ -8,8 +8,12 @@ pragma Singleton
 //   glass  the original: liquid glass pills, Inter, colours from the wallpaper
 //   neon   cyberpunk: cut corners, neon glow, Chakra Petch, hazard accents
 //   mist   open air: no pills or borders, text on the wallpaper, panels of fog
+//   cream  paper: a cream line along the top edge that everything hangs from
+//
+// Cream comes in two finishes, solid or frosted (see-through, blurred behind).
 //
 // From a shell: qs ipc call skin set neon | qs ipc call skin next
+//               qs ipc call skin finish frosted | solid
 // The fonts: bootstrap/install-skin-fonts.sh (missing ones fall back to Inter).
 //
 // The choice lives in ~/.cache/skin, outside Quickshell, so the rest of the
@@ -38,12 +42,51 @@ Singleton {
       id: "mist",
       name: "Mist",
       blurb: "No pills or borders: text on the wallpaper, panels of soft fog"
+    },
+    {
+      id: "cream",
+      name: "Cream",
+      blurb: "A cream line along the top that the bar and its panels grow out of"
     }
   ]
 
   property string skin: "glass"
   readonly property bool neon: root.skin === "neon"
   readonly property bool mist: root.skin === "mist"
+  readonly property bool cream: root.skin === "cream"
+
+  // Cream's finish, remembered on its own so it survives trying other skins.
+  property string finish: "solid"
+  readonly property bool frosted: root.cream && root.finish === "frosted"
+
+  function setFinish(id) {
+    if ((id !== "solid" && id !== "frosted") || id === root.finish)
+      return;
+    root.finish = id;
+    finishFile.setText(id);
+  }
+
+  FileView {
+    id: finishFile
+    path: Quickshell.cachePath("cream-finish")
+
+    onLoaded: {
+      const saved = text().trim();
+      if (saved === "solid" || saved === "frosted")
+        root.finish = saved;
+    }
+    onLoadFailed: Qt.callLater(() => finishFile.setText(root.finish))
+  }
+
+  // Cream: how far the tabs have grown out of the line, 0 to 1 (CreamTab.qml).
+  property real drop: root.cream ? 1 : 0
+  Behavior on drop {
+    NumberAnimation {
+      duration: 620
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: [0.34, 1.32, 0.5, 1, 1, 1]
+    }
+  }
   readonly property string name: (root.skins.find(s => s.id === root.skin) ?? root.skins[0]).name
 
   // True for a moment after a switch: the bar's pills glitch while it is.
@@ -56,8 +99,8 @@ Singleton {
     file.setText(id);
     // A beat later, so the file is written before theme-sync reads it.
     Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec \"$HOME/.local/bin/theme-sync\" skin"]);
-    // Mist is the calm one: it just appears.
-    root.glitching = id !== "mist";
+    // Mist is the calm one: it just appears. Cream grows out of its line.
+    root.glitching = id !== "mist" && id !== "cream";
     glitchEnd.restart();
   }
 
@@ -92,6 +135,9 @@ Singleton {
     }
     function next(): void {
       root.next();
+    }
+    function finish(id: string): void {
+      root.setFinish(id);
     }
     function get(): string {
       return root.skin;

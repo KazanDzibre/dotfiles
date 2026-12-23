@@ -5,6 +5,7 @@
 // it needs the host window and a position within it — hence hostWindow, which
 // Bar.qml passes down.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
@@ -39,6 +40,13 @@ Row {
         asynchronous: true
         // Items that need attention shouldn't blend in with the rest.
         opacity: entry.modelData.status === Status.Passive ? 0.55 : 0.85
+
+        // Most tray icons are drawn white for a dark bar; on Cream they are
+        // taken down until they read as ink.
+        layer.enabled: Skin.cream
+        layer.effect: MultiEffect {
+          brightness: -0.5
+        }
 
         Behavior on opacity {
           NumberAnimation {
