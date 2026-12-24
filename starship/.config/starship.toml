@@ -26,7 +26,7 @@ $time\
 [ ](fg:purple)\
 $line_break$character"""
 
-palette = 'catppuccin_mocha'
+palette = 'wal'
 
 [palettes.gruvbox_dark]
 color_fg0 = '#fbf1c7'
@@ -39,6 +39,34 @@ color_orange = '#d65d0e'
 color_purple = '#b16286'
 color_red = '#cc241d'
 color_yellow = '#d79921'
+
+[palettes.wal]
+rosewater = "#31528F"
+flamingo = "#3267A8"
+pink = "#536196"
+orange = "#4F6FB1"
+red = "#4977C5"
+maroon = "#558FC1"
+peach = "#266ec7"
+yellow = "#31528F"
+green = "#3267A8"
+teal = "#536196"
+sky = "#4F6FB1"
+sapphire = "#4977C5"
+blue = "#558FC1"
+lavender = "#31528F"
+text = "#c3c5c9"
+subtext1 = "#a8abb1"
+subtext0 = "#8d9298"
+overlay2 = "#7b8188"
+overlay1 = "#6a7078"
+overlay0 = "#585e68"
+surface2 = "#424a54"
+surface1 = "#343c47"
+surface0 = "#252f3a"
+base = "#101a27"
+mantle = "#0c141d"
+crust = "#0a1017"
 
 [palettes.catppuccin_mocha]
 rosewater = "#f5e0dc"
