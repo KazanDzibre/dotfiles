@@ -115,7 +115,7 @@ PanelWindow {
     FogSurface {}
 
     GlassSheen {
-      visible: !Skin.neon && !Skin.mist && !Skin.cream
+      visible: !Skin.neon && !Skin.mist && !Skin.creamy
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
     }

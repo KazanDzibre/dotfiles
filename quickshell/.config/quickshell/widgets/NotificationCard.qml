@@ -37,7 +37,7 @@ Rectangle {
   }
 
   GlassSheen {
-    visible: root.standalone && !Skin.neon && !Skin.mist && !Skin.cream
+    visible: root.standalone && !Skin.neon && !Skin.mist && !Skin.creamy
     radius: root.radius
     reach: Math.min(0.55, 50 / Math.max(1, root.height))
   }
@@ -80,7 +80,6 @@ Rectangle {
       visible: layout.iconSource !== ""
       source: layout.iconSource
       implicitSize: 26
-      asynchronous: true
     }
 
     Text {

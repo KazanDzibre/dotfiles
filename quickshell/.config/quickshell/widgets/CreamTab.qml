@@ -1,7 +1,8 @@
 // CreamTab.qml — the Cream skin's one shape: a tab hanging from the line across
 // the top of the screen, joined to it by a small curve on each side so the two
 // read as a single piece of paper. The bar's groups, the island and the panels
-// all sit on one.
+// all sit on one. The Dynamic island's pill hangs the same way, in that
+// skin's own colour.
 //
 // Put its top at the screen's top edge; `height` is measured from there. It
 // draws `fillet` px past its own left and right, where the joints are, unless
@@ -17,6 +18,7 @@ import qs
 Shape {
   id: root
 
+  property color fill: Skin.island ? Theme.islandBody : Theme.cream
   property real radius: 14
   property real fillet: 12
   property bool flushLeft: false
@@ -30,11 +32,11 @@ Shape {
   readonly property real r: Math.max(0, Math.min(radius, room * 0.55, width / 2))
   readonly property real f: Math.max(0, Math.min(fillet, room - r))
 
-  visible: Skin.cream
+  visible: Skin.hanging
   preferredRendererType: Shape.CurveRenderer
 
   ShapePath {
-    fillColor: Theme.cream
+    fillColor: root.fill
     strokeWidth: -1
 
     PathSvg {

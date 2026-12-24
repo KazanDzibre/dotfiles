@@ -503,9 +503,10 @@ MorphPanel {
       onToggled: ClockStyle.next()
     }
 
-    // Not in Mist, which is always dark, or Cream, which is always light.
+    // Not in Mist, which is always dark, Cream, which is always light, or the
+    // Dynamic island, which has a colour of its own.
     Tile {
-      visible: !Skin.mist && !Skin.cream
+      visible: !Skin.mist && !Skin.hanging
       on: !Theme.isLight
       glyph: Theme.isLight ? Icons.sun : Icons.moon
       label: "Dark mode"
@@ -521,6 +522,16 @@ MorphPanel {
       label: "Frosted"
       sub: Skin.frosted ? "See-through" : "Solid cream"
       onToggled: Skin.setFinish(Skin.frosted ? "solid" : "frosted")
+    }
+
+    // And in the Dynamic island: black or cream.
+    Tile {
+      visible: Skin.island
+      on: Skin.creamy
+      glyph: Icons.palette
+      label: "Cream island"
+      sub: Skin.creamy ? "Cream" : "Black"
+      onToggled: Skin.setIslandColor(Skin.creamy ? "black" : "cream")
     }
 
     // Wide, the row of its own further down becomes the last tile.

@@ -375,7 +375,7 @@ PanelWindow {
     border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
 
     Rectangle {
-      visible: Theme.isLight && !Skin.neon && !Skin.cream
+      visible: Theme.isLight && !Skin.neon && !Skin.creamy
       anchors.fill: parent
       anchors.margins: 1
       radius: Math.max(0, parent.radius - 1)
@@ -549,6 +549,6 @@ PanelWindow {
     height: Math.max(0, gap + 10)
     half: Math.min(Skin.homeWidths[root.screen?.name] ?? 300, shape.width) * 0.3
     waist: root.tether * (1 - Math.max(0, gap) / 26)
-    fill: Theme.islandBlack
+    fill: Theme.islandBody
   }
 }

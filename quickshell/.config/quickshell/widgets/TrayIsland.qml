@@ -37,13 +37,12 @@ Row {
         id: icon
         anchors.fill: parent
         source: entry.modelData.icon
-        asynchronous: true
         // Items that need attention shouldn't blend in with the rest.
         opacity: entry.modelData.status === Status.Passive ? 0.55 : 0.85
 
-        // Most tray icons are drawn white for a dark bar; on Cream they are
+        // Most tray icons are drawn white for a dark bar; on cream they are
         // taken down until they read as ink.
-        layer.enabled: Skin.cream
+        layer.enabled: Skin.creamy
         layer.effect: MultiEffect {
           brightness: -0.5
         }

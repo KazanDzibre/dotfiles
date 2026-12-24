@@ -92,21 +92,22 @@ Scope {
       }
 
       // The Cream skin: a line across the whole top edge, and a tab grown out
-      // of it under each group. The island draws its own (DynamicIsland.qml).
+      // of it under each group. The island draws its own (DynamicIsland.qml), and
+      // in the Dynamic island skin only the line is left here.
       // One layer, so the finish's opacity applies to the whole piece.
       Item {
         anchors.fill: parent
-        visible: Skin.cream
+        visible: Skin.hanging
         opacity: Theme.creamBar
         layer.enabled: Skin.frosted
 
         Rectangle {
-          visible: Skin.cream
           width: parent.width
           height: Theme.creamLine
-          color: Theme.cream
+          color: Skin.island ? Theme.islandBody : Theme.cream
         }
         CreamTab {
+          visible: Skin.cream
           flushLeft: true
           width: leftRow.x + leftRow.width + 8
           height: Theme.creamLine + (Theme.creamTab - Theme.creamLine) * Skin.drop
@@ -119,6 +120,7 @@ Scope {
           }
         }
         CreamTab {
+          visible: Skin.cream
           flushRight: true
           x: bar.width - width
           width: bar.width - rightRow.x + 8

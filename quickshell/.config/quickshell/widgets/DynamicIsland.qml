@@ -15,8 +15,10 @@
 // the layers cross-fade (old one shrinks away, new one grows in a beat later).
 //
 // In the Dynamic island skin (Skin.island) there is no bar: a pill of its own
-// (`home`, near the end) holds the workspaces, clock and status, this island
-// rests behind it, and a card is a drop that pinches off its underside.
+// (`home`, near the end) holds the workspaces, clock and status, hanging from a
+// line along the top edge as in Cream; whatever is live sits beside them on the
+// same tab. This island rests behind it, and a card is a drop that pinches off
+// its underside.
 //
 // Alongside it: a round bubble for the focus timer when music already has the
 // island, and a breathing dot while keep awake is on.
@@ -24,6 +26,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import Quickshell.Hyprland
@@ -46,9 +49,9 @@ PanelWindow {
 
   WlrLayershell.namespace: "quickshell:island"
   WlrLayershell.layer: WlrLayer.Top
-  // Keyboard only while the search box is open.
-  WlrLayershell.keyboardFocus: mode === "search" || mode === "ask" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-  focusable: mode === "search" || mode === "ask"
+  // Keyboard only while the search box, the answer or the snippets are open.
+  WlrLayershell.keyboardFocus: mode === "search" || mode === "ask" || mode === "snippets" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+  focusable: mode === "search" || mode === "ask" || mode === "snippets"
 
   // Bound field by field: a Region given just `item` didn't follow the island
   // as it resized, which left it unclickable.
@@ -106,7 +109,7 @@ PanelWindow {
     easing.type: Easing.InQuad
   }
 
-  // The width of a drop beside the pill.
+  // The width of what is live beside the pill.
   function dropWidth(key) {
     if (!Skin.island)
       return compactH;
@@ -119,7 +122,7 @@ PanelWindow {
       shelf: 50
     }[key] ?? compactH;
   }
-  readonly property int bubbleGap: Skin.island ? 10 : 6
+  readonly property int bubbleGap: Skin.island ? 2 : 6
   readonly property real leftReach: bubbleKeys.includes("claudeWide") ? dropWidth("claudeWide") + bubbleGap : 0
   readonly property real rightBubbles: bubbleKeys.reduce((sum, k) => k === "claudeWide" ? sum : sum + dropWidth(k) + bubbleGap, 0)
 
@@ -139,9 +142,14 @@ PanelWindow {
   // In the Cream skin it is paper like the rest of the bar, with dark inks,
   // except where it shows something dark of its own: the parked window, the
   // terminal's shape and the weather's sky.
-  readonly property bool paper: Skin.cream && mode !== "park" && mode !== "term" && mode !== "weather"
+  // (The Dynamic island's pill stays paper beside a dark weather card.)
+  readonly property bool paper: Skin.creamy && mode !== "park" && mode !== "term" && (mode !== "weather" || Skin.island)
   readonly property color ink: paper ? Theme.fg : "#f4efe2"
   readonly property color inkDim: paper ? Theme.fgDim : Qt.rgba(0.96, 0.94, 0.89, 0.55)
+  // The weather card is a sky, always dark, whatever the island is made of.
+  readonly property color skyInk: "#f4efe2"
+  readonly property color skyDim: Qt.rgba(0.96, 0.94, 0.89, 0.55)
+  readonly property color skyHot: Skin.neon ? Theme.neonLive : Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
   // Lettering on a block of the accent.
   readonly property color hotInk: paper ? Theme.cream : "#140f08"
   readonly property color amber: paper ? Theme.warn : "#f0c674"
@@ -219,7 +227,7 @@ PanelWindow {
 
   // Typing and streaming resize the island constantly; those need to be quick,
   // not a full spring every time.
-  readonly property bool quickResize: (mode === "search" || mode === "ask") && settled
+  readonly property bool quickResize: (mode === "search" || mode === "ask" || mode === "snippets") && settled
 
   // ----------------------------------------------------------------- search
   property string query: ""
@@ -318,7 +326,7 @@ PanelWindow {
     interval: 40
     repeat: true
     onTriggered: {
-      if ((root.view !== "search" && root.view !== "ask") || !target || target.activeFocus || attempts > 25) {
+      if ((root.view !== "search" && root.view !== "ask" && root.view !== "snippets") || !target || target.activeFocus || attempts > 25) {
         stop();
         return;
       }
@@ -336,6 +344,72 @@ PanelWindow {
         root.view = "";
       else
         root.openSearch();
+    }
+  }
+
+  // --------------------------------------------------------------- snippets
+  // SUPER+C: saved commands (Snippets.qml). The field filters them, and what is
+  // typed can itself be saved from the last row.
+  readonly property int snippetsShown: 7
+  property string snippetQuery: ""
+  property int snippetSelected: 0
+  // The snippet Delete was pressed on once; a second press removes it.
+  property string snippetDoomed: ""
+  readonly property var snippetRows: view === "snippets" ? Snippets.search(snippetQuery) : []
+  onSnippetRowsChanged: snippetSelected = Math.max(0, Math.min(snippetSelected, snippetRows.length - 1))
+  onSnippetQueryChanged: {
+    snippetSelected = 0;
+    snippetDoomed = "";
+  }
+  onSnippetSelectedChanged: snippetDoomed = ""
+
+  function openSnippets() {
+    Moments.dismiss();
+    root.lastPointer = Qt.point(-1, -1);
+    snippetField.text = "";
+    root.snippetSelected = 0;
+    root.snippetDoomed = "";
+    root.view = "snippets";
+    focusRetry.target = snippetField;
+    focusRetry.attempts = 0;
+    focusRetry.restart();
+  }
+
+  function runSnippet(row) {
+    if (!row)
+      return;
+    if (row.add) {
+      if (Snippets.add(row.text)) {
+        snippetField.text = "";
+        root.snippetSelected = 0;
+      }
+      return;
+    }
+    // Folded first, so the "copied" message has the island to itself.
+    root.view = "";
+    Clipboard.copy(row.text);
+  }
+
+  function deleteSnippet(row) {
+    if (!row || row.add)
+      return;
+    if (root.snippetDoomed !== row.text) {
+      root.snippetDoomed = row.text;
+      return;
+    }
+    root.snippetDoomed = "";
+    Snippets.remove(row.text);
+  }
+
+  Connections {
+    target: Snippets
+    function onToggleRequested(screenName) {
+      if (screenName !== root.screenName())
+        return;
+      if (root.view === "snippets")
+        root.view = "";
+      else
+        root.openSnippets();
     }
   }
 
@@ -504,6 +578,8 @@ PanelWindow {
       return "search";
     if (view === "ask")
       return "ask";
+    if (view === "snippets")
+      return "snippets";
     if (view === "alert" && alertShown)
       return "alertCard";
     // Scrolling the volume while peeking stays in the peek: dropping to the slim
@@ -1028,6 +1104,8 @@ PanelWindow {
       return [390, 116];
     case "search":
       return [480, 60 + (results.length > 0 ? results.length * 46 + 8 : 0)];
+    case "snippets":
+      return [480, 60 + Math.max(1, Math.min(snippetRows.length, snippetsShown)) * 42 + 34];
     case "level":
       return [280, compactH];
     case "toast":
@@ -1153,6 +1231,7 @@ PanelWindow {
         root.view = "inbox";
       return;
     case "ask":
+    case "snippets":
     case "drop":
       return;
     case "shelf":
@@ -1225,7 +1304,7 @@ PanelWindow {
   // Clicking anywhere else folds the island back up.
   HyprlandFocusGrab {
     windows: [root]
-    active: root.mode === "player" || root.mode === "today" || root.mode === "inbox" || root.mode === "search" || root.mode === "alertCard" || root.mode === "ask" || root.mode === "shelf" || root.mode === "memos" || root.mode === "wifiqr" || root.mode === "stopwatch" || root.mode === "weather" || root.mode === "quick" || root.mode.endsWith("Card")
+    active: root.mode === "player" || root.mode === "today" || root.mode === "inbox" || root.mode === "search" || root.mode === "alertCard" || root.mode === "ask" || root.mode === "snippets" || root.mode === "shelf" || root.mode === "memos" || root.mode === "wifiqr" || root.mode === "stopwatch" || root.mode === "weather" || root.mode === "quick" || root.mode.endsWith("Card")
     onCleared: {
       // Dragging a file out of the shelf hands the pointer to the drag.
       if (root.shelfDragging)
@@ -1243,7 +1322,7 @@ PanelWindow {
 
   // Each calendar's colour: the first is the accent; the rest come from a fixed
   // set, the ones furthest in hue from the accent first, so they never blend in.
-  readonly property var calPalette: (Skin.cream ? ["#1f6fb5", "#2e7d32", "#7b3fb0", "#a35c00", "#c2334d"] : ["#7ab8f5", "#8ad79a", "#c79af0", "#f0c674", "#f0808f"]).map(h => Qt.color(h)).sort((a, b) => root.hueGap(b) - root.hueGap(a))
+  readonly property var calPalette: (Skin.creamy ? ["#1f6fb5", "#2e7d32", "#7b3fb0", "#a35c00", "#c2334d"] : ["#7ab8f5", "#8ad79a", "#c79af0", "#f0c674", "#f0808f"]).map(h => Qt.color(h)).sort((a, b) => root.hueGap(b) - root.hueGap(a))
 
   function hueGap(c) {
     const d = Math.abs(c.hsvHue - root.hot.hsvHue);
@@ -1638,6 +1717,9 @@ PanelWindow {
     color: root.ink
     elide: Text.ElideRight
   }
+  component SkyInk: Ink {
+    color: root.skyInk
+  }
 
   // A small button on a card: a copy format, "Open", and so on.
   component ClipPill: Rectangle {
@@ -1686,6 +1768,32 @@ PanelWindow {
   // Where the slim island sits, and in the Dynamic island skin always the pill.
   readonly property int homeY: Math.round((Theme.barHeight - compactH) / 2)
 
+  // Dynamic island: the tab is centred as a whole, so the pill gives way to what
+  // sits either side of it. Not for the shapes that have to be dead centre: the
+  // cards, the terminal, the parked window and the quick actions.
+  readonly property real dotsTarget: {
+    const w = (IdleInhibit.enabled ? 13 : 0) + (Privacy.micInUse ? 14 : 0) + (Privacy.camInUse ? 14 : 0);
+    return Skin.island && w > 0 ? w + 10 : w;
+  }
+  property real dotsNow: dotsTarget
+  Behavior on dotsNow {
+    NumberAnimation {
+      duration: root.morphMs
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: root.shapeCurve
+    }
+  }
+  readonly property real barShift: Skin.island ? (claudeWide.width - bubbleRow.width - dotsNow) / 2 : 0
+  readonly property bool deadCentre: dropped || ["term", "park", "quick"].includes(mode)
+  property real shiftShare: deadCentre ? 0 : 1
+  Behavior on shiftShare {
+    NumberAnimation {
+      duration: root.morphMs
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: root.shapeCurve
+    }
+  }
+
   // How far the island and its bubbles reach right of the screen's centre; the
   // bar leaves that much free for clicks (Bar.qml).
   readonly property real rightReach: targetGroupWidth - targetIslandWidth / 2
@@ -1693,7 +1801,7 @@ PanelWindow {
   // What takes input: the island and its satellites. Sized from where the
   // island is *going*, so the input region changes once per mode rather than
   // on every animation frame.
-  readonly property real targetGroupWidth: (dropped ? home.restWidth : size[0]) + rightBubbles + tailTarget + (IdleInhibit.enabled ? 13 : 0) + (Privacy.micInUse ? 14 : 0) + (Privacy.camInUse ? 14 : 0)
+  readonly property real targetGroupWidth: (dropped ? home.restWidth : size[0]) + rightBubbles + tailTarget + dotsTarget
 
   // Unread notifications: the island grows a section on its right with the
   // bell and a count. They never pop open on arrival; the bell just hops.
@@ -1724,7 +1832,7 @@ PanelWindow {
 
   Item {
     id: hit
-    x: (root.width - (root.dropped ? home.restWidth : root.targetIslandWidth)) / 2 - 4 - root.leftReach
+    x: (Skin.island && (root.dropped || !root.deadCentre) ? (root.width - root.targetGroupWidth - root.leftReach) / 2 : (root.width - root.targetIslandWidth) / 2 - root.leftReach) - 4
     y: 0
     width: root.targetGroupWidth + root.leftReach + 8
     height: root.homeY + (root.dropped ? root.compactH : Math.max(root.size[1], root.compactH)) + 6
@@ -1785,7 +1893,7 @@ PanelWindow {
   // a soft halo, so the island keeps its shape on a black wallpaper too. Plain
   // outlines rather than a blur: they follow every resize for free, where
   // blurring a moving shape is what used to make the island stutter.
-  readonly property color rim: Skin.cream ? Qt.rgba(ink.r, ink.g, ink.b, 0.12) : Qt.rgba(1, 1, 1, 0.2)
+  readonly property color rim: Skin.creamy ? Qt.rgba(ink.r, ink.g, ink.b, 0.12) : Qt.rgba(1, 1, 1, 0.2)
 
   // What the island and its bubbles are made of: solid black, except in the
   // Mist skin, where the same shape is a dark smoked glass, tinted by the
@@ -1834,7 +1942,7 @@ PanelWindow {
       }))
 
   Repeater {
-    model: root.neonCut ? root.neonRings : Skin.cream ? [] : root.glassRings
+    model: root.neonCut ? root.neonRings : Skin.creamy ? [] : root.glassRings
 
     delegate: Rectangle {
       required property var modelData
@@ -1854,8 +1962,9 @@ PanelWindow {
         cut: root.neonCutSize + modelData.d * 0.42
         stroke: Qt.rgba(root.neonEdge.r, root.neonEdge.g, root.neonEdge.b, modelData.na ?? modelData.a * 3.2)
       }
-      // Gone while the island is the terminal's shape, which has no halo.
-      opacity: root.mode === "term" ? 0 : 1
+      // Gone while the island is the terminal's shape, which has no halo, and
+      // while it is part of what hangs from the Dynamic island's line.
+      opacity: root.mode === "term" || (Skin.island && !root.dropped) ? 0 : 1
       Behavior on opacity {
         NumberAnimation {
           duration: 200
@@ -1906,19 +2015,45 @@ PanelWindow {
     }
   }
 
+  // Dynamic island: one tab under everything, from Claude on the left to the last
+  // of the dots on the right. The slim messages, the quick actions, the terminal
+  // and the parked window hang on it too.
+  HomeTab {
+    readonly property real end: root.bubblesRight + root.dotsNow
+    z: -50
+    follow: ["term", "park", "quick"].includes(root.mode)
+    x: Math.min(pillX, claudeWide.x)
+    width: Math.max(pillX + pillWidth, end) - x
+  }
+
+  // How far down it hangs, from the screen's edge.
+  readonly property real tabHeight: Math.max(Theme.creamLine, Theme.creamLine + (Theme.creamTab - Theme.creamLine) * Skin.drop + islandDrop.y)
+
+  // The pill's part of it, leaning and stretching with the pill.
+  component HomeTab: CreamTab {
+    property bool follow: false
+    visible: Skin.island && opacity > 0.01
+    readonly property real pillX: home.x + root.nudge - root.stretch / 2
+    readonly property real pillWidth: home.width + root.stretch
+    x: pillX
+    width: pillWidth
+    height: follow ? Math.max(root.tabHeight, shape.y + shape.height + 1 + islandDrop.y) : root.tabHeight
+    radius: follow ? shape.radius : 14
+  }
+
   Rectangle {
     id: shape
 
-    x: (root.width - width) / 2
+    x: (root.width - width) / 2 + root.barShift * root.shiftShare
     y: root.dropped ? Theme.dropTop : root.homeY
     width: root.size[0] + root.tailTarget
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
     radius: root.neonCut ? 0 : Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : 30)
-    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" ? "#050403" : root.paper ? "transparent" : root.body
+    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" || (Skin.island && root.mode === "weather") ? "#050403" : root.paper && !Skin.island ? "transparent" : root.body
     border.width: root.neonCut ? 0 : 1
     // No rim while it's the terminal's shape, so the hand-over has no seam.
-    border.color: root.mode === "term" || Skin.cream ? "transparent" : root.rim
+    border.color: root.mode === "term" || Skin.cream || (Skin.island && !root.dropped) ? "transparent" : root.rim
     clip: true
     scale: tapArea.pressed ? 0.96 : 1
     transform: [
@@ -3722,7 +3857,6 @@ PanelWindow {
                 anchors.fill: parent
                 visible: resultRow.modelData.icon.length > 0
                 source: resultRow.modelData.icon
-                asynchronous: true
               }
 
               Ink {
@@ -3807,6 +3941,242 @@ PanelWindow {
             }
           }
         }
+      }
+    }
+
+    // ---------------------------------------------------------- snippets
+    // SUPER+C: saved commands. Enter copies, Delete twice removes, and typing
+    // something new offers to save it.
+    Layer {
+      key: "snippets"
+
+      Ink {
+        id: snippetGlyph
+        font.family: Theme.iconFamily
+        x: 20
+        y: 12 + (36 - height) / 2
+        text: Icons.clipboard
+        font.pixelSize: Theme.iconSize + 3
+        color: root.tint
+      }
+
+      TextInput {
+        id: snippetField
+        renderType: Theme.textRender
+
+        anchors.left: snippetGlyph.right
+        anchors.leftMargin: 13
+        anchors.right: parent.right
+        anchors.rightMargin: 20
+        y: 12 + (36 - height) / 2
+        color: root.ink
+        selectionColor: root.hot
+        selectedTextColor: root.hotInk
+        font.family: Theme.monoFamily
+        font.pixelSize: Theme.fontSize + 3
+        clip: true
+
+        onTextChanged: root.snippetQuery = text
+
+        Keys.onPressed: event => {
+          const count = root.snippetRows.length;
+          const row = root.snippetRows[root.snippetSelected];
+          if (event.key === Qt.Key_Escape) {
+            root.view = "";
+          } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            root.runSnippet(row);
+          } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
+            if (count > 0)
+              root.snippetSelected = (root.snippetSelected + 1) % count;
+          } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
+            if (count > 0)
+              root.snippetSelected = (root.snippetSelected - 1 + count) % count;
+          } else if (event.key === Qt.Key_Delete && cursorPosition === length && selectedText.length === 0) {
+            // Only at the end of the text, where Delete has nothing to erase.
+            if (!event.isAutoRepeat)
+              root.deleteSnippet(row);
+          } else if (event.matches(StandardKey.Paste)) {
+            // Through wl-paste: Qt's own clipboard isn't dependable here (see
+            // Clipboard.qml).
+            snippetPaste.running = true;
+          } else {
+            return;
+          }
+          event.accepted = true;
+        }
+
+        Process {
+          id: snippetPaste
+          command: ["wl-paste", "--no-newline", "--type", "text"]
+          stdout: StdioCollector {
+            onStreamFinished: {
+              if (root.view !== "snippets" || text.length === 0)
+                return;
+              snippetField.remove(snippetField.selectionStart, snippetField.selectionEnd);
+              snippetField.insert(snippetField.cursorPosition, text);
+            }
+          }
+        }
+
+        Ink {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: snippetField.text.length === 0
+          text: "Find a command, or type a new one to save"
+          color: root.inkDim
+          font.pixelSize: Theme.fontSize + 2
+        }
+      }
+
+      Ink {
+        visible: root.snippetRows.length === 0
+        x: 20
+        y: 60 + (42 - height) / 2
+        text: Snippets.usable ? "Nothing saved yet" : "snippets.json can't be read, fix it by hand"
+        color: root.inkDim
+      }
+
+      Flickable {
+        id: snippetList
+        x: 10
+        y: 60
+        width: parent.width - 20
+        height: Math.min(root.snippetRows.length, root.snippetsShown) * 42
+        contentHeight: root.snippetRows.length * 42
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        // Keep the picked row in sight.
+        function follow() {
+          const top = root.snippetSelected * 42;
+          contentY = Math.max(0, Math.min(Math.max(top + 42 - height, Math.min(contentY, top)), contentHeight - height));
+        }
+        onHeightChanged: follow()
+        onContentHeightChanged: follow()
+        Connections {
+          target: root
+          function onSnippetSelectedChanged() {
+            snippetList.follow();
+          }
+        }
+
+        Rectangle {
+          visible: root.snippetRows.length > 0
+          y: root.snippetSelected * 42
+          width: snippetList.width
+          height: 42
+          radius: Theme.corner(15)
+          color: root.veil(0.11)
+
+          Behavior on y {
+            NumberAnimation {
+              duration: 170
+              easing.type: Easing.OutCubic
+            }
+          }
+        }
+
+        Repeater {
+          model: root.snippetRows
+
+          delegate: Item {
+            id: snippetRow
+
+            required property var modelData
+            required property int index
+            readonly property bool picked: root.snippetSelected === index
+            readonly property bool doomed: !modelData.add && root.snippetDoomed === modelData.text
+
+            y: index * 42
+            width: snippetList.width
+            height: 42
+
+            // Real movement only, as in the search results.
+            MouseArea {
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onPositionChanged: mouse => {
+                const at = mapToItem(null, mouse.x, mouse.y);
+                if (root.pointerMoved(at.x, at.y))
+                  root.snippetSelected = snippetRow.index;
+              }
+              onClicked: root.runSnippet(snippetRow.modelData)
+            }
+
+            Ink {
+              id: snippetAdd
+              visible: snippetRow.modelData.add
+              x: 12
+              anchors.verticalCenter: parent.verticalCenter
+              font.family: Theme.iconFamily
+              font.pixelSize: Theme.iconSize + 1
+              text: Icons.plus
+              color: root.tint
+            }
+
+            Ink {
+              anchors.left: parent.left
+              anchors.leftMargin: snippetRow.modelData.add ? 38 : 14
+              anchors.right: snippetSide.left
+              anchors.rightMargin: 10
+              anchors.verticalCenter: parent.verticalCenter
+              text: Clipboard.preview(snippetRow.modelData.text)
+              textFormat: Text.PlainText
+              font.family: Theme.monoFamily
+              font.pixelSize: Theme.fontSize + 1
+              color: snippetRow.doomed ? root.rose : root.ink
+            }
+
+            Row {
+              id: snippetSide
+              anchors.right: parent.right
+              anchors.rightMargin: 8
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: 6
+
+              Ink {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: text.length > 0
+                text: snippetRow.modelData.add ? "Save" : snippetRow.doomed ? "Again to delete" : ""
+                font.pixelSize: Theme.smallSize
+                color: snippetRow.doomed ? root.rose : root.inkDim
+              }
+
+              Rectangle {
+                visible: snippetRow.picked && !snippetRow.modelData.add
+                width: 24
+                height: 24
+                radius: Theme.corner(12)
+                color: snippetRemove.containsMouse ? root.veil(0.2) : "transparent"
+
+                Ink {
+                  anchors.centerIn: parent
+                  font.family: Theme.iconFamily
+                  text: Icons.close
+                  font.pixelSize: Theme.smallSize + 1
+                  color: snippetRow.doomed ? root.rose : root.inkDim
+                }
+
+                MouseArea {
+                  id: snippetRemove
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.deleteSnippet(snippetRow.modelData)
+                }
+              }
+            }
+          }
+        }
+      }
+
+      Ink {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 11
+        text: "↑↓ move   ·   Enter copy   ·   Del delete   ·   Esc close"
+        font.pixelSize: Theme.smallSize
+        color: root.inkDim
       }
     }
 
@@ -4656,12 +5026,12 @@ PanelWindow {
           anchors.top: parent.top
           spacing: 14
 
-          Ink {
+          SkyInk {
             font.family: Theme.iconFamily
             anchors.verticalCenter: parent.verticalCenter
             text: Weather.glyph
             font.pixelSize: 44
-            color: root.hot
+            color: root.skyHot
           }
 
           Column {
@@ -4671,7 +5041,7 @@ PanelWindow {
               text: Weather.tempC + "°"
               bold: true
               pixelSize: 34
-              color: root.ink
+              color: root.skyInk
             }
           }
         }
@@ -4681,21 +5051,21 @@ PanelWindow {
           anchors.verticalCenter: wxHead.verticalCenter
           spacing: 2
 
-          Ink {
+          SkyInk {
             anchors.right: parent.right
             text: Weather.description
             font.bold: true
           }
-          Ink {
+          SkyInk {
             anchors.right: parent.right
             text: "Feels like " + Weather.feelsC + "° · " + Weather.place
-            color: root.inkDim
+            color: root.skyDim
             font.pixelSize: Theme.smallSize + 1
           }
-          Ink {
+          SkyInk {
             anchors.right: parent.right
             text: "High " + Weather.highC + "° · Low " + Weather.lowC + "°"
-            color: root.inkDim
+            color: root.skyDim
             font.pixelSize: Theme.smallSize + 1
           }
         }
@@ -4743,13 +5113,13 @@ PanelWindow {
               width: wxStats.width / 3
               spacing: 1
 
-              Ink {
+              SkyInk {
                 text: parent.modelData.k
-                color: root.inkDim
+                color: root.skyDim
                 font.pixelSize: Theme.smallSize - 1
                 font.letterSpacing: 1
               }
-              Ink {
+              SkyInk {
                 text: parent.modelData.v
                 font.bold: true
               }
@@ -4786,7 +5156,7 @@ PanelWindow {
                 radius: Theme.corner(4)
                 color: Weather.aqiBand.color
               }
-              Ink {
+              SkyInk {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "AQI " + Weather.aqi
                 font.bold: true
@@ -4795,10 +5165,10 @@ PanelWindow {
             }
           }
 
-          Ink {
+          SkyInk {
             anchors.verticalCenter: parent.verticalCenter
             text: Weather.aqiBand.label + " · PM2.5 " + Weather.pm25.toFixed(1)
-            color: root.inkDim
+            color: root.skyDim
             font.pixelSize: Theme.smallSize + 1
           }
         }
@@ -4813,7 +5183,7 @@ PanelWindow {
           height: 24
           radius: Theme.corner(12)
           visible: Weather.days.length > 0
-          color: wxToggleArea.containsMouse ? root.veil(0.22) : root.veil(0.12)
+          color: wxToggleArea.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.12)
           scale: wxToggleArea.pressed ? 0.92 : 1
 
           Behavior on scale {
@@ -4824,7 +5194,7 @@ PanelWindow {
             }
           }
 
-          Ink {
+          SkyInk {
             id: wxToggleText
             anchors.centerIn: parent
             text: root.weatherWeekly ? "Weekly" : "Hourly"
@@ -4857,34 +5227,34 @@ PanelWindow {
               width: parent.width / Math.max(1, Weather.days.length)
               spacing: 3
 
-              Ink {
+              SkyInk {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: parent.modelData.label
-                color: root.inkDim
+                color: root.skyDim
                 font.pixelSize: Theme.smallSize
               }
-              Ink {
+              SkyInk {
                 font.family: Theme.iconFamily
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Weather.glyphForWmo(parent.modelData.code)
                 font.pixelSize: 20
-                color: index === 0 ? root.hot : root.ink
+                color: index === 0 ? root.skyHot : root.skyInk
               }
-              Ink {
+              SkyInk {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: parent.modelData.hiC + "°"
                 font.bold: true
               }
-              Ink {
+              SkyInk {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: parent.modelData.loC + "°"
-                color: root.inkDim
+                color: root.skyDim
                 font.pixelSize: Theme.smallSize
               }
-              Ink {
+              SkyInk {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: parent.modelData.rain + "%"
-                color: parent.modelData.rain >= 40 ? root.hot : root.inkDim
+                color: parent.modelData.rain >= 40 ? root.skyHot : root.skyDim
                 font.pixelSize: Theme.smallSize - 1
               }
             }
@@ -4907,28 +5277,28 @@ PanelWindow {
               width: (parent.width) / Math.max(1, Weather.hours.length)
               spacing: 3
 
-              Ink {
+              SkyInk {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: index === 0 ? "Now" : parent.modelData.label
-                color: root.inkDim
+                color: root.skyDim
                 font.pixelSize: Theme.smallSize
               }
-              Ink {
+              SkyInk {
                 font.family: Theme.iconFamily
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Weather.glyphFor(parent.modelData.code)
                 font.pixelSize: 20
-                color: index === 0 ? root.hot : root.ink
+                color: index === 0 ? root.skyHot : root.skyInk
               }
-              Ink {
+              SkyInk {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: parent.modelData.tempC + "°"
                 font.bold: true
               }
-              Ink {
+              SkyInk {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: parent.modelData.rain + "%"
-                color: parent.modelData.rain >= 40 ? root.hot : root.inkDim
+                color: parent.modelData.rain >= 40 ? root.skyHot : root.skyDim
                 font.pixelSize: Theme.smallSize - 1
               }
             }
@@ -7053,28 +7423,11 @@ PanelWindow {
     // The music bubble shows its track in the island itself, so it needs no tip.
     property bool showTip: true
 
-    // Dynamic island: a drop, as wide as what it says, that slides out from
-    // under the pill (or the drop before it) on a thread of liquid.
+    // Dynamic island: as wide as what it says, sliding out from under the pill
+    // (or the one before it) as their tab grows to make room.
     property bool leftSide: false
     readonly property real faceWidth: root.dropWidth(key)
     z: Skin.island ? -root.dropOrder.indexOf(key) : 0
-    property real tether: 0
-    onOnChanged: {
-      if (!Skin.island)
-        return;
-      bubTether.stop();
-      bub.tether = bub.on ? 1 : 0.7;
-      bubTether.start();
-    }
-    NumberAnimation {
-      id: bubTether
-      target: bub
-      property: "tether"
-      to: 0
-      duration: 760
-      easing.type: Easing.InQuad
-    }
-
     width: on ? faceWidth + root.bubbleGap : 0
     height: root.compactH
     visible: width > 0.5
@@ -7093,8 +7446,8 @@ PanelWindow {
       width: bub.faceWidth
       height: root.compactH
       radius: Skin.neon ? 0 : height / 2
-      color: Skin.neon || root.paper ? "transparent" : root.body
-      border.width: Skin.neon ? 0 : 1
+      color: Skin.neon || (root.paper && !Skin.island) ? "transparent" : root.body
+      border.width: Skin.neon || Skin.island ? 0 : 1
       border.color: root.rim
       opacity: Skin.island ? Math.min(1, bub.width / 12) : bub.on && !bub.absorbed ? 1 : 0
 
@@ -7150,17 +7503,6 @@ PanelWindow {
       onClicked: bub.activated()
     }
 
-    LiquidNeck {
-      visible: Skin.island && waist > 0.02
-      readonly property real gap: bub.width - bub.faceWidth
-      x: bub.leftSide ? bub.faceWidth - 8 : -8
-      width: Math.max(0, gap + 16)
-      height: parent.height
-      half: 10
-      waist: bub.tether * (1 - Math.max(0, gap) / 26)
-      fill: root.body
-    }
-
     // What it is, under the bubble while hovered.
     Rectangle {
       x: face.x + face.width / 2 - width / 2
@@ -7214,12 +7556,12 @@ PanelWindow {
     font.pixelSize: Theme.iconSize + 1
     color: root.hot
 
-    RotationAnimation on rotation {
+    // Turns in steps, not smoothly: a smooth turn redraws every monitor at 60 fps.
+    Timer {
       running: spinner.running
-      loops: Animation.Infinite
-      from: 0
-      to: 360
-      duration: 2400
+      repeat: true
+      interval: 300
+      onTriggered: spinner.rotation = (spinner.rotation + 45) % 360
     }
   }
 
@@ -7253,8 +7595,9 @@ PanelWindow {
 
     x: Skin.island ? home.x + home.width : shape.x + shape.width
     y: root.homeY
-    // Dynamic island: they come out from under the pill.
-    z: Skin.island ? -1 : 0
+    // Dynamic island: they come out from under the pill, but a card on its way
+    // passes behind them.
+    z: Skin.island ? 0.5 : 0
     height: root.compactH
     spacing: 0
 
@@ -7535,7 +7878,7 @@ PanelWindow {
     leftSide: true
     x: home.x - width
     y: root.homeY
-    z: -1
+    z: 0.5
     label: ClaudeCode.working ? ClaudeCode.working.project || "Claude" : "Claude"
     detail: ClaudeCode.formatElapsed(root.claudeElapsed)
     onActivated: root.openCard("claude", claudeWide)
@@ -7571,10 +7914,16 @@ PanelWindow {
     height: Math.max(0, gap + 10)
     half: Math.min(home.width, shape.width) * 0.3
     waist: root.tether * (1 - Math.max(0, gap) / 26)
-    fill: root.body
+    fill: shape.color
   }
 
-  Rectangle {
+  // Over the island, so a card comes out from behind it.
+  HomeTab {
+    z: 1
+    opacity: home.opacity
+  }
+
+  Item {
     id: home
 
     // Where it is heading, without the hover: what the panels line up with.
@@ -7587,16 +7936,12 @@ PanelWindow {
     enabled: root.homeShown
     opacity: root.homeShown ? 1 : 0
     z: 2
-    x: (root.width - width) / 2
+    x: root.homeShown ? (root.width - width) / 2 + root.barShift : shape.x
     y: root.homeY
     // A slim message is the island behind, in this same spot: keep to its size
     // so one can fade into the other.
     width: root.homeShown ? restWidth : shape.width
     height: root.compactH
-    radius: height / 2
-    color: root.body
-    border.width: 1
-    border.color: root.rim
     scale: shape.scale
     transform: [
       Translate {
@@ -7677,7 +8022,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             // What the screen leaves, with the drops either side: a portrait
             // monitor is only 1080 wide.
-            maxWidth: Math.max(40, Math.min(170, root.width - 2 * Math.max(root.leftReach, root.rightBubbles) - home.calmWidth - homeDate.target - homeTools.target - 60))
+            maxWidth: Math.max(40, Math.min(170, root.width - root.leftReach - root.rightBubbles - home.calmWidth - homeDate.target - homeTools.target - 60))
 
             TapHandler {
               onTapped: root.titleTapped()

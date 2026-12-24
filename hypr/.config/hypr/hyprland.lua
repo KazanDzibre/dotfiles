@@ -429,6 +429,8 @@ hl.bind("Print",                   hl.dsp.global("quickshell:screenshotRegion"))
 hl.bind("SHIFT + Print",           hl.dsp.global("quickshell:screenshotScreen"))
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.global("quickshell:clipboard"))
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.global("quickshell:keepAwake"))
+-- Saved commands in the island (Snippets.qml): Enter copies one; again, or Esc, closes it.
+hl.bind(mainMod .. " + C",         hl.dsp.global("quickshell:snippets"))
 -- SUPER+W is the tiling toggle, so the wallpaper picker gets the SHIFT variant.
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.global("quickshell:wallpaperPicker"))
 -- Same region screenshot as Print, for when Print is awkward to reach.
