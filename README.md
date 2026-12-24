@@ -27,7 +27,10 @@ The bar has skins: the palette button at its right end opens a picker for Glass
 sits on the wallpaper and panels are soft fog) and Cream (a cream line along the
 top edge that the bar, the island and the panels grow out of; the rest of the
 desktop stays as in Glass; solid or frosted, chosen in the picker), and remembers the choice
-(`qs ipc call skin set neon` does the same from a shell). The rest of the
+(`qs ipc call skin set neon` does the same from a shell). A fifth, Dynamic
+island, has no bar at all: one black pill at the top centre holds the
+workspaces, clock and status, opens up under the pointer (window title, date,
+tray, skins), and whatever is live pinches off it as a drop. The rest of the
 desktop follows it through `theme-sync skin`: the terminal (colours, font,
 opacity), the starship prompt, the window borders and corners, btop, and
 Zed (a generated "Neon" theme; the switch flips the `"dark"` line in

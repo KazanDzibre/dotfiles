@@ -13,6 +13,10 @@
 //
 // Placed at the top-right of its screen: the pill is assumed to be the bar's
 // right-most island.
+//
+// Dynamic island skin: there the panel is a drop like the island's own cards. It
+// comes out from under the middle of the pill, on a neck of liquid that thins
+// and snaps, and hangs centred below it.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -53,6 +57,11 @@ PanelWindow {
   readonly property real shapeHeight: shape.height
 
   property bool snap: false        // size changes jump instead of animating
+  // Open, or still on the way back. A panel at rest must not animate: its rest
+  // size changes with the skin (also at startup, when the saved skin loads), and
+  // animating that would map every panel on every screen at once.
+  property bool out: false
+  readonly property bool moving: (opened || out) && !snap
   property bool useStart: false
   property real startW: 0
   property real startH: 0
@@ -186,7 +195,34 @@ PanelWindow {
     }
   }
   readonly property real pillHeight: Theme.islandHeight
-  readonly property real pillRight: Theme.margin
+  readonly property real pillRight: Skin.island ? 0 : Theme.margin
+
+  // Dynamic island: a drop out of the middle of the pill (see the top).
+  readonly property bool centred: Skin.island
+  // The pill's bottom edge, as DynamicIsland.qml draws it (28px tall).
+  readonly property real homeBottom: Math.round((Theme.barHeight - 28) / 2) + 28
+
+  // What the shape folds back to. Centred, that is nothing at all, just inside
+  // the pill's bottom edge: this window is above the pill, so anything higher
+  // would cover the pill's face.
+  readonly property real closedWidth: centred ? 150 : pillWidth
+  readonly property real closedHeight: centred ? 0 : pillHeight
+  // The content holds still in the middle while the shape opens around it.
+  readonly property real contentShift: centred ? (shape.width - cardWidth) / 2 : 0
+  readonly property real closedTop: centred ? homeBottom - 1 : pillTop
+
+  // The liquid between the pill and the drop, as in DynamicIsland.qml.
+  property real tether: 0
+  NumberAnimation {
+    id: tetherAnim
+    target: root
+    property: "tether"
+    to: 0
+    duration: 720
+    easing.type: Easing.InQuad
+  }
+
+  readonly property real openTop: Skin.island ? Theme.dropTop : root.pillTop
   readonly property real pillTop: (Theme.barHeight - Theme.islandHeight) / 2
 
   function toggle() {
@@ -206,12 +242,15 @@ PanelWindow {
   // ----------------------------------------------------------------- window
   anchors {
     top: true
-    left: root.fromLeft
-    right: !root.fromLeft
+    left: root.fromLeft && !root.centred
+    // Neither side: the compositor centres it.
+    right: !root.fromLeft && !root.centred
   }
-  implicitWidth: cardWidth + 240
+  // Centred: as wide as the widest panel, since one can take over at the size of
+  // another (enterFrom).
+  implicitWidth: Math.max(cardWidth, centred ? 760 : 0) + 240
   // Mist: room for the fog to thin out below the longest panel.
-  implicitHeight: Skin.mist ? Math.max(760, screen ? screen.height : 0) : 760
+  implicitHeight: Skin.mist ? Math.max(760, screen ? screen.height : 0) : Skin.island ? 800 : 760
   exclusionMode: ExclusionMode.Ignore
   color: "transparent"
 
@@ -224,8 +263,8 @@ PanelWindow {
   visible: opened || shape.visible
 
   mask: Region {
-    x: root.opened ? shape.x : 0
-    y: root.opened ? shape.y : 0
+    x: !root.opened ? 0 : root.centred ? (root.width - root.openWidth) / 2 : shape.x
+    y: root.opened ? root.openTop : 0
     width: root.opened ? root.openWidth : 0
     height: root.opened ? root.openHeight : 0
   }
@@ -235,7 +274,7 @@ PanelWindow {
 
   // 0 at the pill, 1 fully open — from the animated height, so anything tied
   // to it moves in exact step with the shape, both ways.
-  readonly property real progress: Math.max(0, Math.min(1, (shape.height - pillHeight) / Math.max(1, openHeight - pillHeight)))
+  readonly property real progress: Math.max(0, Math.min(1, (shape.height - closedHeight) / Math.max(1, openHeight - closedHeight)))
 
   // ---------------------------------------------------------- click outside
   // As Popup.qml: Hyprland refuses a grab for a surface it has not mapped yet,
@@ -269,12 +308,20 @@ PanelWindow {
   Connections {
     target: root
     function onOpenedChanged() {
+      // Not when one panel hands over to the next: nothing leaves the pill.
+      tetherAnim.stop();
+      root.tether = root.centred && !root.snap ? (root.opened ? 1 : 0.7) : 0;
+      if (root.tether > 0)
+        tetherAnim.start();
       if (root.opened) {
+        root.out = true;
         armGrab.attempts = 0;
         armGrab.restart();
       } else {
         armGrab.stop();
         grab.active = false;
+        if (shape.folded)
+          root.out = false;
       }
     }
   }
@@ -312,12 +359,13 @@ PanelWindow {
   Rectangle {
     id: shape
 
-    // Grows leftwards and down from the pill's top-right corner.
-    x: root.fromLeft ? root.pillLeft : root.width - root.pillRight - width
-    y: root.pillTop
-    width: root.useStart ? root.startW : root.opened ? root.openWidth : root.pillWidth
-    height: root.useStart ? root.startH : root.opened ? root.openHeight : root.pillHeight
-    radius: Skin.neon ? 0 : Math.min(height / 2, 22)
+    // Grows leftwards and down from the pill's top-right corner, or evenly to
+    // both sides out of the middle.
+    x: root.centred ? (root.width - width) / 2 : root.fromLeft ? root.pillLeft : root.width - root.pillRight - width
+    y: root.opened ? root.openTop : root.closedTop
+    width: root.useStart ? root.startW : root.opened ? root.openWidth : root.closedWidth
+    height: root.useStart ? root.startH : root.opened ? root.openHeight : root.closedHeight
+    radius: Skin.neon ? 0 : Math.max(0, Math.min(height / 2, 22))
     clip: true
 
     color: Skin.neon || Skin.mist || Skin.cream ? "transparent" : Theme.glassPanel
@@ -339,7 +387,7 @@ PanelWindow {
     GlassSheen {
       radius: parent.radius
       reach: Math.min(0.55, 70 / Math.max(1, parent.height))
-      visible: !Skin.neon && !Skin.mist && !Skin.cream
+      visible: !Skin.neon && !Skin.mist && !Skin.cream && !Skin.island
     }
 
     // Neon skin: a dark cut-corner slab, cyan hairline round it and a solid
@@ -360,10 +408,23 @@ PanelWindow {
     }
 
     // Only drawn while open or on the way back; at rest the bar's pill shows.
-    visible: root.opened || width > root.pillWidth + 0.5 || height > root.pillHeight + 0.5
+    visible: root.opened || (root.out && !folded)
+    readonly property bool folded: width <= root.closedWidth + 0.5 && height <= root.closedHeight + 0.5
+    onFoldedChanged: {
+      if (folded && !root.opened)
+        root.out = false;
+    }
 
+    Behavior on y {
+      enabled: Skin.island && root.moving
+      NumberAnimation {
+        duration: root.morphMs
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: root.shapeCurve
+      }
+    }
     Behavior on width {
-      enabled: !root.snap
+      enabled: root.moving
       NumberAnimation {
         duration: root.morphMs
         easing.type: Easing.BezierSpline
@@ -371,7 +432,7 @@ PanelWindow {
       }
     }
     Behavior on height {
-      enabled: !root.snap
+      enabled: root.moving
       NumberAnimation {
         duration: root.morphMs
         easing.type: Easing.BezierSpline
@@ -382,7 +443,9 @@ PanelWindow {
     // The pill's own face, on the same spot it has on the bar. It dissolves in
     // the first third of the opening and comes back in the last third of the
     // closing, so the pill melts into the panel instead of staying on top.
+    // Centred, the pill stays where it is and keeps its face.
     Loader {
+      active: !root.centred
       sourceComponent: root.face
       anchors.left: root.fromLeft ? parent.left : undefined
       anchors.right: root.fromLeft ? undefined : parent.right
@@ -398,7 +461,7 @@ PanelWindow {
     Rectangle {
       id: backLink
       visible: root.showBack
-      x: 10 + root.slide
+      x: 10 + root.slide + root.contentShift
       y: 10
       width: backRow.implicitWidth + 16
       height: 24
@@ -466,7 +529,7 @@ PanelWindow {
 
     Column {
       id: body
-      x: 14 + root.slide
+      x: 14 + root.slide + root.contentShift
       y: 14 + root.backHeight
       width: root.cardWidth - 28
       spacing: 12
@@ -475,5 +538,17 @@ PanelWindow {
       // moving between panels the slide drives it instead.
       opacity: root.manual ? root.manualOpacity : root.autoOpacity
     }
+  }
+  LiquidNeck {
+    visible: root.centred && shape.visible && waist > 0.02
+    sideways: false
+    readonly property real gap: shape.y - root.homeBottom
+    x: root.width / 2 - half
+    y: root.homeBottom - 5
+    width: half * 2
+    height: Math.max(0, gap + 10)
+    half: Math.min(Skin.homeWidths[root.screen?.name] ?? 300, shape.width) * 0.3
+    waist: root.tether * (1 - Math.max(0, gap) / 26)
+    fill: Theme.islandBlack
   }
 }

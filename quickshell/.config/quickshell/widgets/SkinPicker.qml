@@ -41,10 +41,11 @@ MorphPanel {
         readonly property bool neon: modelData.id === "neon"
         readonly property bool mist: modelData.id === "mist"
         readonly property bool cream: modelData.id === "cream"
+        readonly property bool island: modelData.id === "island"
         readonly property color line: cream ? Theme.creamInk : "#ffffff"
 
         // That skin's own colours, whichever one is on now.
-        readonly property color ground: cream ? Theme.cream : neon ? Qt.rgba(0.012, 0.016, 0.035, 0.95) : mist ? Theme.fog : Qt.rgba(Theme.walBg.r, Theme.walBg.g, Theme.walBg.b, 0.55)
+        readonly property color ground: island ? "#050403" : cream ? Theme.cream : neon ? Qt.rgba(0.012, 0.016, 0.035, 0.95) : mist ? Theme.fog : Qt.rgba(Theme.walBg.r, Theme.walBg.g, Theme.walBg.b, 0.55)
         readonly property color edge: cream ? "transparent" : neon ? Theme.neonInfo : Qt.rgba(1, 1, 1, 0.3)
         readonly property color mark: cream ? Qt.hsva(Theme.accentHue, Math.max(0.45, Theme.accentRaw.hsvSaturation), 0.6, 1) : neon ? Theme.neonInfo : mist ? Theme.mistAccent : Theme.accentRaw
 
@@ -83,7 +84,9 @@ MorphPanel {
           }
 
           // Workspaces, the island and the status, as that skin's bar has them.
+          // (The Dynamic island has them all in its one pill.)
           Rectangle {
+            visible: !tile.island
             x: tile.cream ? 0 : 5
             y: tile.cream ? 0 : 5
             width: tile.cream ? 38 : 32
@@ -113,7 +116,7 @@ MorphPanel {
           Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             y: tile.cream ? 0 : 5
-            width: 30
+            width: tile.island ? 46 : 30
             height: tile.cream ? 14 : 9
             radius: tile.neon ? 0 : height / 2
             topLeftRadius: tile.cream ? 0 : radius
@@ -121,11 +124,43 @@ MorphPanel {
             color: tile.cream ? Theme.cream : tile.mist ? Qt.rgba(0.03, 0.03, 0.04, 0.78) : "#050403"
             border.width: 1
             border.color: tile.neon ? tile.edge : Qt.rgba(1, 1, 1, 0.2)
+
+            Row {
+              visible: tile.island
+              x: 5
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: 3
+              Repeater {
+                model: tile.island ? 3 : 0
+                delegate: Rectangle {
+                  required property int index
+                  width: index === 0 ? 9 : 4
+                  height: 4
+                  radius: 2
+                  color: index === 0 ? tile.mark : Qt.rgba(1, 1, 1, 0.6)
+                }
+              }
+            }
+          }
+          // The drops beside it.
+          Repeater {
+            model: tile.island ? [[-41, 14], [27, 9]] : []
+            delegate: Rectangle {
+              required property var modelData
+              x: frame.width / 2 + modelData[0]
+              y: 5
+              width: modelData[1]
+              height: 9
+              radius: 4.5
+              color: tile.ground
+              border.width: 1
+              border.color: Qt.rgba(1, 1, 1, 0.2)
+            }
           }
 
           // A panel with a couple of lines and a switch.
           Item {
-            x: parent.width - width - (tile.cream ? 0 : tile.mist ? 10 : 6)
+            x: tile.island ? (parent.width - width) / 2 : parent.width - width - (tile.cream ? 0 : tile.mist ? 10 : 6)
             y: tile.cream ? 0 : 20
             width: 54
             height: tile.cream ? 60 : 46

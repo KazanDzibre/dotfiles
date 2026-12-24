@@ -37,8 +37,9 @@ Scope {
       // takes input everywhere except a hole in the middle where the island sits.
       // The hole reaches further right while bubbles sit beside the island.
       mask: Region {
-        width: bar.width
-        height: bar.height
+        // Dynamic island: nothing on the bar itself, so it takes no input.
+        width: Skin.island ? 0 : bar.width
+        height: Skin.island ? 0 : bar.height
 
         Region {
           intersection: Intersection.Subtract
@@ -142,6 +143,9 @@ Scope {
       // ---------------------------------------------------------------- left
       Row {
         id: leftRow
+        // Dynamic island: these live in the pill (DynamicIsland.qml). Hidden,
+        // not gone: the panels hang off them.
+        opacity: Skin.island ? 0 : 1
         anchors.left: parent.left
         anchors.leftMargin: Theme.margin
         anchors.verticalCenter: parent.verticalCenter
@@ -186,7 +190,7 @@ Scope {
       WindowSwitcher {
         id: switcher
         screen: bar.screen
-        pillLeft: Theme.margin + titleIsland.x
+        pillLeft: Skin.island ? 0 : Theme.margin + titleIsland.x
         pillWidth: titleIsland.width
 
         face: Component {
@@ -222,11 +226,16 @@ Scope {
       DynamicIsland {
         id: island
         screen: bar.screen
+        statusOut: status.panelOut || skinPicker.visible
+        onStatusTapped: status.openPanel("center")
+        onSkinsTapped: skinPicker.toggle()
+        onTitleTapped: switcher.toggle()
       }
 
       // --------------------------------------------------------------- right
       Row {
         id: rightRow
+        opacity: Skin.island ? 0 : 1
         anchors.right: parent.right
         anchors.rightMargin: Theme.margin
         anchors.verticalCenter: parent.verticalCenter

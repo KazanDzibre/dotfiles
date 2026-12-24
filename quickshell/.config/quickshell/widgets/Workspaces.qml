@@ -30,6 +30,10 @@ Item {
   // monitor and harmless on more.
   property var barScreen: null
 
+  // Where the window this sits in starts on the screen (the previews are placed
+  // on the screen; the island's window doesn't start at its left edge).
+  property real windowLeft: 0
+
   // `var`, not HyprlandMonitor: that type is exported from the private
   // Quickshell.Hyprland._Ipc module, and naming a type QML cannot resolve
   // fails the whole shell, not just this widget.
@@ -315,7 +319,7 @@ Item {
           anchors.rightMargin: -2
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: preview.showFor(slot.modelData, slot.mapToItem(null, 0, 0).x)
+          onEntered: preview.showFor(slot.modelData, slot.mapToItem(null, 0, 0).x + root.windowLeft)
           onExited: preview.hideSoon()
           onClicked: {
             preview.hideNow();

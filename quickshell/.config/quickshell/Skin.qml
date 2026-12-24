@@ -9,6 +9,8 @@ pragma Singleton
 //   neon   cyberpunk: cut corners, neon glow, Chakra Petch, hazard accents
 //   mist   open air: no pills or borders, text on the wallpaper, panels of fog
 //   cream  paper: a cream line along the top edge that everything hangs from
+//   island Dynamic island: no bar, one black pill at the top centre holding the
+//          workspaces, clock and status; whatever is live pinches off it as a drop
 //
 // Cream comes in two finishes, solid or frosted (see-through, blurred behind).
 //
@@ -47,6 +49,11 @@ Singleton {
       id: "cream",
       name: "Cream",
       blurb: "A cream line along the top that the bar and its panels grow out of"
+    },
+    {
+      id: "island",
+      name: "Dynamic island",
+      blurb: "One black pill at the top; live things pinch off it as drops"
     }
   ]
 
@@ -54,6 +61,19 @@ Singleton {
   readonly property bool neon: root.skin === "neon"
   readonly property bool mist: root.skin === "mist"
   readonly property bool cream: root.skin === "cream"
+  readonly property bool island: root.skin === "island"
+
+  // Dynamic island: how wide the pill is at rest on each screen, by name. Set by
+  // DynamicIsland.qml; the panels grow out from under its ends (MorphPanel.qml).
+  property var homeWidths: ({})
+
+  function setHomeWidth(screenName, w) {
+    if (root.homeWidths[screenName] === w)
+      return;
+    const all = Object.assign({}, root.homeWidths);
+    all[screenName] = w;
+    root.homeWidths = all;
+  }
 
   // Cream's finish, remembered on its own so it survives trying other skins.
   property string finish: "solid"
@@ -99,8 +119,9 @@ Singleton {
     file.setText(id);
     // A beat later, so the file is written before theme-sync reads it.
     Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec \"$HOME/.local/bin/theme-sync\" skin"]);
-    // Mist is the calm one: it just appears. Cream grows out of its line.
-    root.glitching = id !== "mist" && id !== "cream";
+    // Mist is the calm one: it just appears. Cream grows out of its line, and
+    // the Dynamic island's pill out of the island.
+    root.glitching = id !== "mist" && id !== "cream" && id !== "island";
     glitchEnd.restart();
   }
 

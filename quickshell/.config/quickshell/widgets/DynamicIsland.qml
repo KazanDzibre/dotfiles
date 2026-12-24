@@ -14,6 +14,10 @@
 // Every mode is a Layer with its own size; the island springs to that size and
 // the layers cross-fade (old one shrinks away, new one grows in a beat later).
 //
+// In the Dynamic island skin (Skin.island) there is no bar: a pill of its own
+// (`home`, near the end) holds the workspaces, clock and status, this island
+// rests behind it, and a card is a drop that pinches off its underside.
+//
 // Alongside it: a round bubble for the focus timer when music already has the
 // island, and a breathing dot while keep awake is on.
 import QtQuick
@@ -34,9 +38,9 @@ PanelWindow {
   anchors.top: true
   // Wide enough for the biggest card plus the bubbles beside it: the island
   // stays centred and the bubbles only ever extend to its right.
-  implicitWidth: 840
+  implicitWidth: Skin.island ? Math.min(1500, screen ? screen.width : 1500) : 840
   // Tall enough for the biggest card; only the island itself takes input.
-  implicitHeight: 480
+  implicitHeight: Skin.island ? 520 : 480
   exclusionMode: ExclusionMode.Ignore
   color: "transparent"
 
@@ -53,7 +57,71 @@ PanelWindow {
     y: hit.y
     width: root.termAside ? 0 : hit.width
     height: hit.height
+
+    // Dynamic island: the drop hanging below the pill.
+    Region {
+      x: Math.round((root.width - root.targetIslandWidth) / 2) - 4
+      y: Theme.dropTop - 4
+      width: root.dropped && !root.termAside ? root.targetIslandWidth + 8 : 0
+      height: root.dropped && !root.termAside ? root.size[1] + 8 : 0
+    }
   }
+
+  // ---------------------------------------------------- dynamic island skin
+  // Set by Bar.qml: a panel is out of the status end of the pill.
+  property bool statusOut: false
+  signal statusTapped
+  signal skinsTapped
+  signal titleTapped
+
+  // A card has pinched off and hangs below the pill. The slim messages (volume,
+  // a toggle) are the pill itself, and the terminal, the parked window and the
+  // quick actions need the island where it always is.
+  readonly property bool dropped: Skin.island && !slim && !["term", "park", "quick"].includes(mode)
+  // The pill shows its own face, not one of the island's slim messages.
+  readonly property bool homeShown: Skin.island && (mode === "clock" || dropped)
+  // Under the pointer it opens up: window title, date, tray, skins.
+  property bool homeWide: false
+  readonly property bool homeWideWanted: homeShown && !dropped && !statusOut && homeHover.hovered
+  onHomeWideWantedChanged: homeWideTimer.restart()
+  Timer {
+    id: homeWideTimer
+    interval: root.homeWideWanted ? 140 : root.homeShown && !root.dropped ? 320 : 0
+    onTriggered: root.homeWide = root.homeWideWanted
+  }
+
+  // The liquid between the pill and a drop: thick as they part, then gone.
+  property real tether: 0
+  onDroppedChanged: {
+    tetherAnim.stop();
+    root.tether = dropped ? 1 : 0.7;
+    tetherAnim.start();
+  }
+  NumberAnimation {
+    id: tetherAnim
+    target: root
+    property: "tether"
+    to: 0
+    duration: 720
+    easing.type: Easing.InQuad
+  }
+
+  // The width of a drop beside the pill.
+  function dropWidth(key) {
+    if (!Skin.island)
+      return compactH;
+    return {
+      music: 56,
+      claudeWide: 150,
+      timer: 76,
+      record: 72,
+      notes: 50,
+      shelf: 50
+    }[key] ?? compactH;
+  }
+  readonly property int bubbleGap: Skin.island ? 10 : 6
+  readonly property real leftReach: bubbleKeys.includes("claudeWide") ? dropWidth("claudeWide") + bubbleGap : 0
+  readonly property real rightBubbles: bubbleKeys.reduce((sum, k) => k === "claudeWide" ? sum : sum + dropWidth(k) + bubbleGap, 0)
 
   // The island has turned into the island terminal (IslandTerm.qml): the
   // terminal window sits exactly where the island is, so the island steps
@@ -422,7 +490,8 @@ PanelWindow {
   }
   readonly property bool musicOn: Media.hasPlayer && Media.playing
   // A song is playing: it lives in the island. Otherwise (paused) it is a bubble.
-  readonly property bool musicMerged: Media.hasPlayer && Media.playing
+  // In the Dynamic island skin it is always a drop.
+  readonly property bool musicMerged: Media.hasPlayer && Media.playing && !Skin.island
 
   readonly property string mode: {
     // The island terminal arriving or leaving (IslandTerm.qml): the island
@@ -496,7 +565,7 @@ PanelWindow {
   // The peek is kept while the pointer is on that slot OR on the island, and
   // let go of only a moment after both are left.
   property bool musicPeekHeld: false
-  readonly property bool musicHoverNow: Media.hasPlayer && (musicBubble.hovered || (mode === "music" && islandHover.hovered))
+  readonly property bool musicHoverNow: !Skin.island && Media.hasPlayer && (musicBubble.hovered || (mode === "music" && islandHover.hovered))
 
   onMusicHoverNowChanged: {
     if (musicHoverNow) {
@@ -652,15 +721,17 @@ PanelWindow {
   // The bubbles beside the island, left to right, for whatever is running.
   // Only beside the slim island: a big card has the screen's attention.
   readonly property var bubbleKeys: {
-    if (!slim)
+    // (Dynamic island: beside its pill whatever hangs below. Asked of the mode
+    // alone, so opening a card never blinks them off and on.)
+    if (Skin.island ? ["term", "park", "quick"].includes(mode) : !slim)
       return [];
     const keys = [];
     // Nearest the island. Only while the song is not playing: playing, it is
     // inside the island instead.
-    if (Media.hasPlayer && !musicMerged)
+    if (Media.hasPlayer && !musicMerged && !(Skin.island && view === "player"))
       keys.push("music");
     if (ClaudeCode.working)
-      keys.push("claude");
+      keys.push(Skin.island ? "claudeWide" : "claude");
     if (AiChat.streaming && !AiChat.open)
       keys.push("thinking");
     if (Updates.installing)
@@ -680,6 +751,15 @@ PanelWindow {
       keys.push("drive");
     if (Phone.low)
       keys.push("phone");
+    // On the other skins these are part of the island or of the bar.
+    if (Skin.island) {
+      if (Recorder.recording)
+        keys.push("record");
+      if (Notifications.count > 0 && !Notifications.doNotDisturb)
+        keys.push("notes");
+      if (Shelf.count > 0)
+        keys.push("shelf");
+    }
     return keys;
   }
 
@@ -695,7 +775,7 @@ PanelWindow {
   readonly property string activeKey: peeking ? "peek" : mode
 
   function canPeek(m) {
-    return ["clock", "music"].includes(m);
+    return !Skin.island && ["clock", "music"].includes(m);
   }
 
   function cancelPeek() {
@@ -870,6 +950,9 @@ PanelWindow {
   function sizeFor(m) {
     switch (m) {
     case "clock":
+      // Behind the Dynamic island's pill, exactly its size.
+      if (Skin.island)
+        return [home.restWidth, compactH];
       // The same width as the music island whatever the skin, so switching
       // skins (or starting a song) never resizes it; the content is centred.
       // It only grows if something (a long date, the do-not-disturb bell)
@@ -1600,6 +1683,8 @@ PanelWindow {
   // download, keep awake, mic, camera) line up to its right and never push it
   // aside. Its own count sections (notifications, shelf, notes) are part of it.
   readonly property real targetIslandWidth: size[0] + tailTarget
+  // Where the slim island sits, and in the Dynamic island skin always the pill.
+  readonly property int homeY: Math.round((Theme.barHeight - compactH) / 2)
 
   // How far the island and its bubbles reach right of the screen's centre; the
   // bar leaves that much free for clicks (Bar.qml).
@@ -1608,13 +1693,13 @@ PanelWindow {
   // What takes input: the island and its satellites. Sized from where the
   // island is *going*, so the input region changes once per mode rather than
   // on every animation frame.
-  readonly property real targetGroupWidth: size[0] + bubbleKeys.length * (compactH + 6) + tailTarget + (IdleInhibit.enabled ? 13 : 0) + (Privacy.micInUse ? 14 : 0) + (Privacy.camInUse ? 14 : 0)
+  readonly property real targetGroupWidth: (dropped ? home.restWidth : size[0]) + rightBubbles + tailTarget + (IdleInhibit.enabled ? 13 : 0) + (Privacy.micInUse ? 14 : 0) + (Privacy.camInUse ? 14 : 0)
 
   // Unread notifications: the island grows a section on its right with the
   // bell and a count. They never pop open on arrival; the bell just hops.
   // Only on the slim island — the big cards have their own layout.
-  readonly property bool noteShown: Notifications.count > 0 && !Notifications.doNotDisturb && slim
-  readonly property bool shelfShown: Shelf.count > 0 && slim
+  readonly property bool noteShown: Notifications.count > 0 && !Notifications.doNotDisturb && slim && !Skin.island
+  readonly property bool shelfShown: Shelf.count > 0 && slim && !Skin.island
   readonly property real shelfTailTarget: shelfShown ? shelfRow.implicitWidth + 24 : 0
   readonly property real tailTarget: (noteShown ? noteRow.implicitWidth + 24 : 0) + shelfTailTarget
   property real shelfTailNow: shelfTailTarget
@@ -1639,10 +1724,10 @@ PanelWindow {
 
   Item {
     id: hit
-    x: (root.width - root.targetIslandWidth) / 2 - 4
+    x: (root.width - (root.dropped ? home.restWidth : root.targetIslandWidth)) / 2 - 4 - root.leftReach
     y: 0
-    width: root.targetGroupWidth + 8
-    height: shape.y + Math.max(root.size[1], root.compactH) + 6
+    width: root.targetGroupWidth + root.leftReach + 8
+    height: root.homeY + (root.dropped ? root.compactH : Math.max(root.size[1], root.compactH)) + 6
   }
 
   // While a song plays on the slim island, a halo in the cover's colour that
@@ -1825,7 +1910,7 @@ PanelWindow {
     id: shape
 
     x: (root.width - width) / 2
-    y: Math.round((Theme.barHeight - root.compactH) / 2)
+    y: root.dropped ? Theme.dropTop : root.homeY
     width: root.size[0] + root.tailTarget
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
@@ -1886,6 +1971,14 @@ PanelWindow {
       }
     }
 
+    Behavior on y {
+      enabled: Skin.island
+      NumberAnimation {
+        duration: root.morphMs
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: root.shapeCurve
+      }
+    }
     Behavior on width {
       NumberAnimation {
         duration: root.morphMs
@@ -2252,6 +2345,8 @@ PanelWindow {
 
       Row {
         id: clockRow
+        // The pill in front shows the time in the Dynamic island skin.
+        visible: !Skin.island
         anchors.centerIn: parent
         spacing: 8
 
@@ -6895,6 +6990,9 @@ PanelWindow {
     z: 30
 
     function fly(fromX, fromY) {
+      // The Dynamic island's drops melt back in by themselves.
+      if (Skin.island)
+        return;
       flyAnim.stop();
       flyer.x = fromX;
       flyer.y = fromY;
@@ -6955,7 +7053,29 @@ PanelWindow {
     // The music bubble shows its track in the island itself, so it needs no tip.
     property bool showTip: true
 
-    width: on ? root.compactH + 6 : 0
+    // Dynamic island: a drop, as wide as what it says, that slides out from
+    // under the pill (or the drop before it) on a thread of liquid.
+    property bool leftSide: false
+    readonly property real faceWidth: root.dropWidth(key)
+    z: Skin.island ? -root.dropOrder.indexOf(key) : 0
+    property real tether: 0
+    onOnChanged: {
+      if (!Skin.island)
+        return;
+      bubTether.stop();
+      bub.tether = bub.on ? 1 : 0.7;
+      bubTether.start();
+    }
+    NumberAnimation {
+      id: bubTether
+      target: bub
+      property: "tether"
+      to: 0
+      duration: 760
+      easing.type: Easing.InQuad
+    }
+
+    width: on ? faceWidth + root.bubbleGap : 0
     height: root.compactH
     visible: width > 0.5
 
@@ -6969,14 +7089,14 @@ PanelWindow {
 
     Rectangle {
       id: face
-      x: bub.absorbed ? -6 : 6
-      width: root.compactH
+      x: Skin.island ? (bub.leftSide ? 0 : bub.width - bub.faceWidth) : bub.absorbed ? -6 : 6
+      width: bub.faceWidth
       height: root.compactH
       radius: Skin.neon ? 0 : height / 2
       color: Skin.neon || root.paper ? "transparent" : root.body
       border.width: Skin.neon ? 0 : 1
       border.color: root.rim
-      opacity: bub.on && !bub.absorbed ? 1 : 0
+      opacity: Skin.island ? Math.min(1, bub.width / 12) : bub.on && !bub.absorbed ? 1 : 0
 
       // Neon: a small cut-corner slab with a faint glow, like the island.
       CutShape {
@@ -6992,9 +7112,11 @@ PanelWindow {
         fill: "#000000"
         stroke: Qt.rgba(Theme.neonInfo.r, Theme.neonInfo.g, Theme.neonInfo.b, 0.5)
       }
-      scale: bub.on && !bub.absorbed ? (bubArea.pressed ? 0.88 : 1) : 0.3
+      scale: Skin.island ? (bubArea.pressed ? 0.94 : 1) : bub.on && !bub.absorbed ? (bubArea.pressed ? 0.88 : 1) : 0.3
 
       Behavior on x {
+        // The drop rides on its slot's width, which is animated already.
+        enabled: !Skin.island
         NumberAnimation {
           duration: 380
           easing.type: Easing.OutCubic
@@ -7002,6 +7124,7 @@ PanelWindow {
       }
 
       Behavior on opacity {
+        enabled: !Skin.island
         NumberAnimation {
           duration: 220
         }
@@ -7019,12 +7142,23 @@ PanelWindow {
       id: bubArea
       // The slot, not the face: the face slides away while melted in, and the
       // pointer must still count as over the bubble.
-      x: 6
-      width: root.compactH
+      x: Skin.island ? face.x : 6
+      width: bub.faceWidth
       height: root.compactH
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
       onClicked: bub.activated()
+    }
+
+    LiquidNeck {
+      visible: Skin.island && waist > 0.02
+      readonly property real gap: bub.width - bub.faceWidth
+      x: bub.leftSide ? bub.faceWidth - 8 : -8
+      width: Math.max(0, gap + 16)
+      height: parent.height
+      half: 10
+      waist: bub.tether * (1 - Math.max(0, gap) / 26)
+      fill: root.body
     }
 
     // What it is, under the bubble while hovered.
@@ -7117,15 +7251,17 @@ PanelWindow {
   Row {
     id: bubbleRow
 
-    x: shape.x + shape.width
-    y: shape.y
+    x: Skin.island ? home.x + home.width : shape.x + shape.width
+    y: root.homeY
+    // Dynamic island: they come out from under the pill.
+    z: Skin.island ? -1 : 0
     height: root.compactH
     spacing: 0
 
     Bubble {
       id: musicBubble
       key: "music"
-      showTip: false
+      showTip: Skin.island
       absorbed: root.musicPeekHeld
       label: Media.title
       detail: Media.artist
@@ -7138,11 +7274,21 @@ PanelWindow {
 
       // The cover, round like the bubble (square in Neon); dimmed while paused.
       Art {
-        anchors.centerIn: parent
-        width: root.compactH - 6
-        height: root.compactH - 6
+        x: Skin.island ? 5 : (parent.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
+        width: root.compactH - (Skin.island ? 10 : 6)
+        height: width
         corner: Skin.neon ? 2 : width / 2
         opacity: Media.playing ? 1 : 0.5
+      }
+      Spectrum {
+        visible: Skin.island
+        x: 31
+        anchors.verticalCenter: parent.verticalCenter
+        bars: 4
+        maxHeight: 13
+        color: root.tint
+        active: Skin.island && Media.playing && musicBubble.on
       }
     }
 
@@ -7210,9 +7356,18 @@ PanelWindow {
       onActivated: root.openCard("timer", timerBubble)
 
       Ring {
-        anchors.centerIn: parent
+        x: Skin.island ? 7 : (parent.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
         width: 18
         height: 18
+      }
+      Ink {
+        visible: Skin.island
+        x: 31
+        anchors.verticalCenter: parent.verticalCenter
+        text: Tones.formatLeft(Tones.timerLeft)
+        font.features: Theme.tabular
+        color: Tones.timerPaused ? root.inkDim : root.ink
       }
     }
 
@@ -7293,6 +7448,338 @@ PanelWindow {
         color: root.calColor(Calendar.soon ? Calendar.soon.cal ?? 0 : 0)
       }
     }
+
+    // The Dynamic island's own drops: what the other skins keep on the bar or
+    // in the island's tail.
+    Bubble {
+      key: "record"
+      label: "Recording the screen"
+      detail: "Click to stop"
+      onActivated: Recorder.stop()
+
+      Row {
+        anchors.centerIn: parent
+        spacing: 7
+        Rectangle {
+          anchors.verticalCenter: parent.verticalCenter
+          width: 9
+          height: 9
+          radius: 4.5
+          color: Theme.crit
+        }
+        Ink {
+          anchors.verticalCenter: parent.verticalCenter
+          text: Recorder.formatTime(Recorder.seconds)
+          font.features: Theme.tabular
+          color: Theme.crit
+        }
+      }
+    }
+
+    Bubble {
+      key: "notes"
+      label: Notifications.count + (Notifications.count === 1 ? " notification" : " notifications")
+      onActivated: {
+        Moments.dismiss();
+        root.view = root.view === "inbox" ? "" : "inbox";
+      }
+
+      CountFace {
+        glyph: Icons.bellBadge
+        count: Notifications.count
+      }
+    }
+
+    Bubble {
+      key: "shelf"
+      label: "Shelf"
+      detail: Shelf.count + (Shelf.count === 1 ? " file" : " files")
+      onActivated: {
+        Moments.dismiss();
+        root.view = root.view === "shelf" ? "" : "shelf";
+      }
+
+      CountFace {
+        glyph: Icons.shelf
+        count: Shelf.count
+      }
+    }
+  }
+
+  component CountFace: Row {
+    property string glyph: ""
+    property int count: 0
+    anchors.centerIn: parent
+    spacing: 5
+
+    Ink {
+      anchors.verticalCenter: parent.verticalCenter
+      font.family: Theme.iconFamily
+      text: parent.glyph
+      color: root.hot
+    }
+    Ink {
+      anchors.verticalCenter: parent.verticalCenter
+      text: parent.count
+      font.bold: true
+    }
+  }
+
+  // Nearest the pill first: each drop comes out from under the one before it.
+  readonly property var dropOrder: ["claudeWide", "music", "claude", "thinking", "updates", "download", "timer", "tone", "stopwatch", "drive", "phone", "meeting", "record", "notes", "shelf"]
+
+  // Claude working: the one drop on the left, with room to say what it's doing.
+  Bubble {
+    id: claudeWide
+    key: "claudeWide"
+    leftSide: true
+    x: home.x - width
+    y: root.homeY
+    z: -1
+    label: ClaudeCode.working ? ClaudeCode.working.project || "Claude" : "Claude"
+    detail: ClaudeCode.formatElapsed(root.claudeElapsed)
+    onActivated: root.openCard("claude", claudeWide)
+
+    Item {
+      x: 8
+      width: 16
+      height: parent.height
+      Spinner {
+        text: Icons.sparkle
+        running: claudeWide.on
+      }
+    }
+    Ink {
+      x: 30
+      width: parent.width - 42
+      anchors.verticalCenter: parent.verticalCenter
+      text: ClaudeCode.working ? ClaudeCode.working.detail || ClaudeCode.working.project || "Working" : ""
+      textFormat: Text.PlainText
+      elide: Text.ElideRight
+    }
+  }
+
+  // ------------------------------------------------- dynamic island: the pill
+  LiquidNeck {
+    visible: Skin.island && waist > 0.02
+    sideways: false
+    readonly property real gap: shape.y - (root.homeY + root.compactH)
+    x: root.width / 2 - half
+    y: root.homeY + root.compactH - 5
+    z: 3
+    width: half * 2
+    height: Math.max(0, gap + 10)
+    half: Math.min(home.width, shape.width) * 0.3
+    waist: root.tether * (1 - Math.max(0, gap) / 26)
+    fill: root.body
+  }
+
+  Rectangle {
+    id: home
+
+    // Where it is heading, without the hover: what the panels line up with.
+    readonly property real calmWidth: 26 + homeSpaces.implicitWidth + 14 + homeClock.implicitWidth + 14 + homeStatus.implicitWidth
+    readonly property real restWidth: Math.round(calmWidth + homeTitle.target + homeDate.target + homeTools.target)
+    onCalmWidthChanged: Skin.setHomeWidth(root.screenName(), Math.round(calmWidth))
+    Component.onCompleted: Skin.setHomeWidth(root.screenName(), Math.round(calmWidth))
+
+    visible: Skin.island && opacity > 0.01
+    enabled: root.homeShown
+    opacity: root.homeShown ? 1 : 0
+    z: 2
+    x: (root.width - width) / 2
+    y: root.homeY
+    // A slim message is the island behind, in this same spot: keep to its size
+    // so one can fade into the other.
+    width: root.homeShown ? restWidth : shape.width
+    height: root.compactH
+    radius: height / 2
+    color: root.body
+    border.width: 1
+    border.color: root.rim
+    scale: shape.scale
+    transform: [
+      Translate {
+        x: root.nudge
+        y: islandDrop.y
+      },
+      Scale {
+        origin.x: home.width / 2
+        origin.y: home.height / 2
+        xScale: 1 + root.stretch / Math.max(1, home.width)
+        yScale: 1 - root.stretch * 0.006
+      }
+    ]
+
+    Behavior on opacity {
+      NumberAnimation {
+        duration: 180
+      }
+    }
+    Behavior on width {
+      enabled: root.homeShown
+      NumberAnimation {
+        duration: root.morphMs
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: root.shapeCurve
+      }
+    }
+
+    HoverHandler {
+      id: homeHover
+    }
+
+    // At rest a click falls through to the island behind, as on every skin.
+    // With a drop out, it calls the drop back in.
+    MouseArea {
+      anchors.fill: parent
+      visible: root.dropped
+      cursorShape: Qt.PointingHandCursor
+      onClicked: {
+        Moments.dismiss();
+        root.view = "";
+      }
+      onWheel: wheel => root.scrolled(wheel)
+    }
+
+    Item {
+      anchors.fill: parent
+      clip: true
+
+      Row {
+        x: 13
+        height: parent.height
+
+        Workspaces {
+          id: homeSpaces
+          anchors.verticalCenter: parent.verticalCenter
+          barScreen: root.screen
+          windowLeft: root.screen ? (root.screen.width - root.width) / 2 : 0
+
+          // The pill leans the way you went.
+          onActiveSlotChanged: {
+            if (!ready || !Skin.island || !root.homeShown)
+              return;
+            nudgeAnim.amount = movingRight ? 7 : -7;
+            nudgeAnim.restart();
+            root.stretch = 12;
+            stretchRelease.restart();
+          }
+        }
+
+        Reveal {
+          id: homeTitle
+          shown: root.homeWide && homeTitleText.present
+          lead: 14
+
+          WindowTitle {
+            id: homeTitleText
+            anchors.verticalCenter: parent.verticalCenter
+            // What the screen leaves, with the drops either side: a portrait
+            // monitor is only 1080 wide.
+            maxWidth: Math.max(40, Math.min(170, root.width - 2 * Math.max(root.leftReach, root.rightBubbles) - home.calmWidth - homeDate.target - homeTools.target - 60))
+
+            TapHandler {
+              onTapped: root.titleTapped()
+            }
+          }
+        }
+
+        Item {
+          width: 14
+          height: 1
+        }
+
+        Row {
+          id: homeClock
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 8
+
+          ClockFace {
+            anchors.verticalCenter: parent.verticalCenter
+            text: Time.time
+            accent: root.hot
+            ink: root.ink
+          }
+          Ink {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Notifications.doNotDisturb
+            font.family: Theme.iconFamily
+            text: Icons.bellOff
+            color: root.inkDim
+          }
+        }
+
+        Reveal {
+          id: homeDate
+          shown: root.homeWide
+          lead: 8
+
+          Ink {
+            anchors.verticalCenter: parent.verticalCenter
+            text: Time.date
+            color: root.inkDim
+          }
+        }
+
+        Reveal {
+          id: homeTools
+          shown: root.homeWide
+          lead: 14
+
+          TrayIsland {
+            anchors.verticalCenter: parent.verticalCenter
+            hostWindow: root
+          }
+          Ink {
+            anchors.verticalCenter: parent.verticalCenter
+            font.family: Theme.iconFamily
+            font.pixelSize: Theme.iconSize + 2
+            text: Icons.palette
+            color: paletteArea.containsMouse ? root.hot : root.inkDim
+
+            MouseArea {
+              id: paletteArea
+              anchors.fill: parent
+              anchors.margins: -5
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.skinsTapped()
+            }
+          }
+        }
+
+        Item {
+          width: 14
+          height: 1
+        }
+
+        StatusFace {
+          id: homeStatus
+          anchors.verticalCenter: parent.verticalCenter
+          lit: homeStatusArea.containsMouse || root.statusOut
+
+          MouseArea {
+            id: homeStatusArea
+            anchors.fill: parent
+            anchors.margins: -6
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: event => {
+              if (event.button === Qt.RightButton) {
+                if (homeStatus.audio)
+                  Volume.toggleMute(homeStatus.sink);
+                return;
+              }
+              root.view = "";
+              root.statusTapped();
+            }
+            onWheel: wheel => root.scrolled(wheel)
+          }
+        }
+      }
+    }
   }
 
   // A green dot while something records the mic, orange for the camera. Hover
@@ -7303,7 +7790,7 @@ PanelWindow {
     property bool on: false
     property string label: ""
 
-    y: shape.y + (root.compactH - height) / 2
+    y: root.homeY + (root.compactH - height) / 2
     width: 8
     height: 8
     radius: Theme.corner(4)
@@ -7370,7 +7857,7 @@ PanelWindow {
     id: dot
 
     x: root.bubblesRight + 6
-    y: shape.y + (root.compactH - height) / 2
+    y: root.homeY + (root.compactH - height) / 2
     width: 7
     height: 7
     radius: Theme.corner(3.5)

@@ -24,11 +24,11 @@ Singleton {
   property string mode: "dark"
   // The Neon skin is always dark: its glow means nothing on a pale ground.
   // So is Mist: pale fog over pale snow would leave nothing to read against.
-  // Cream is paper, so it is always light.
-  readonly property bool isLight: Skin.cream || (mode === "light" && !Skin.neon && !Skin.mist)
+  // Cream is paper, so it is always light. The Dynamic island is black.
+  readonly property bool isLight: Skin.cream || (mode === "light" && !Skin.neon && !Skin.mist && !Skin.island)
 
   function toggleMode() {
-    if (Skin.cream)
+    if (Skin.cream || Skin.island)
       return;
     root.mode = root.isLight ? "dark" : "light";
     modeFile.setText(root.mode);
@@ -237,12 +237,18 @@ Singleton {
   readonly property real creamPanel: Skin.frosted ? 0.8 : 1
   readonly property int creamTab: 32
 
+  // --------------------------------------------------- dynamic island skin
+  // The island's own black, for everything: the panels are drops of it.
+  readonly property color islandBlack: "#050403"
+  // How far under the screen's top edge a drop hangs once it has pinched off.
+  readonly property int dropTop: 39
+
   // ----------------------------------------------------------- the four roots
-  readonly property color base: Skin.cream ? cream : Skin.neon ? neonInk : Skin.mist ? mistDeep : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
+  readonly property color base: Skin.cream ? cream : Skin.island ? islandBlack : Skin.neon ? neonInk : Skin.mist ? mistDeep : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
 
-  readonly property color fg: Skin.cream ? creamInk : Skin.neon ? Qt.tint("#eef2f5", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.14)) : Skin.mist ? Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.72)) : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
+  readonly property color fg: Skin.cream ? creamInk : Skin.island ? "#f4efe2" : Skin.neon ? Qt.tint("#eef2f5", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.14)) : Skin.mist ? Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.72)) : isLight ? Qt.hsla(bgHue, Math.min(0.45, walBg.hslSaturation + 0.12), 0.12, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.45))
 
-  readonly property color fgDim: Skin.frosted ? "#463d31" : Skin.cream ? "#6f6454" : Skin.neon ? Qt.tint("#8a99a3", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.22)) : Skin.mist ? Qt.tint(fg, Qt.rgba(mistDeep.r, mistDeep.g, mistDeep.b, 0.34)) : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
+  readonly property color fgDim: Skin.island ? "#a8a297" : Skin.frosted ? "#463d31" : Skin.cream ? "#6f6454" : Skin.neon ? Qt.tint("#8a99a3", Qt.rgba(neonInfo.r, neonInfo.g, neonInfo.b, 0.22)) : Skin.mist ? Qt.tint(fg, Qt.rgba(mistDeep.r, mistDeep.g, mistDeep.b, 0.34)) : isLight ? Qt.hsla(bgHue, Math.min(0.22, walBg.hslSaturation), 0.36, 1.0) : Qt.tint(walFg, Qt.rgba(1, 1, 1, 0.35))
 
   // Dark mode forces the accent bright enough to read on near-black; light mode
   // forces it dark enough to read on near-white. Same hue either way.
@@ -256,8 +262,8 @@ Singleton {
   // Light glass is a thin frost, not milk: the wallpaper's colour has to come
   // through or it reads as plastic. Panels carry paragraphs of dark text, so
   // they frost a little more than the bar's pills (glassPanel).
-  readonly property color island: Skin.neon ? Qt.rgba(0.02, 0.024, 0.05, 0.86) : Qt.rgba(base.r, base.g, base.b, isLight ? 0.26 : 0.36)
-  readonly property color glassPanel: Skin.cream ? Qt.rgba(cream.r, cream.g, cream.b, creamPanel) : Skin.neon ? island : Skin.mist ? fog : Qt.rgba(base.r, base.g, base.b, isLight ? 0.2 : 0.36)
+  readonly property color island: Skin.island ? islandBlack : Skin.neon ? Qt.rgba(0.02, 0.024, 0.05, 0.86) : Qt.rgba(base.r, base.g, base.b, isLight ? 0.26 : 0.36)
+  readonly property color glassPanel: Skin.island ? islandBlack : Skin.cream ? Qt.rgba(cream.r, cream.g, cream.b, creamPanel) : Skin.neon ? island : Skin.mist ? fog : Qt.rgba(base.r, base.g, base.b, isLight ? 0.2 : 0.36)
   // Light mode: tiles and hovers are brighter panes of glass on the frost
   // (white), not grey ink, which turned a panel full of tiles into a solid slab.
   readonly property color raised: Skin.cream ? Qt.rgba(fg.r, fg.g, fg.b, 0.07) : isLight ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(fg.r, fg.g, fg.b, Skin.mist ? 0.08 : 0.13)
