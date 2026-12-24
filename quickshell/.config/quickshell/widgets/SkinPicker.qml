@@ -41,12 +41,16 @@ MorphPanel {
         readonly property bool neon: modelData.id === "neon"
         readonly property bool mist: modelData.id === "mist"
         readonly property bool cream: modelData.id === "cream"
-        readonly property color line: cream ? Theme.creamInk : "#ffffff"
+        readonly property bool island: modelData.id === "island"
+        // Hanging from a line along the top, and on cream paper or not.
+        readonly property bool hanging: cream || island
+        readonly property bool creamy: cream || (island && Skin.islandColor === "cream")
+        readonly property color line: creamy ? Theme.creamInk : "#ffffff"
 
         // That skin's own colours, whichever one is on now.
-        readonly property color ground: cream ? Theme.cream : neon ? Qt.rgba(0.012, 0.016, 0.035, 0.95) : mist ? Theme.fog : Qt.rgba(Theme.walBg.r, Theme.walBg.g, Theme.walBg.b, 0.55)
-        readonly property color edge: cream ? "transparent" : neon ? Theme.neonInfo : Qt.rgba(1, 1, 1, 0.3)
-        readonly property color mark: cream ? Qt.hsva(Theme.accentHue, Math.max(0.45, Theme.accentRaw.hsvSaturation), 0.6, 1) : neon ? Theme.neonInfo : mist ? Theme.mistAccent : Theme.accentRaw
+        readonly property color ground: creamy ? Theme.cream : island ? "#050403" : neon ? Qt.rgba(0.012, 0.016, 0.035, 0.95) : mist ? Theme.fog : Qt.rgba(Theme.walBg.r, Theme.walBg.g, Theme.walBg.b, 0.55)
+        readonly property color edge: creamy ? "transparent" : neon ? Theme.neonInfo : Qt.rgba(1, 1, 1, 0.3)
+        readonly property color mark: creamy ? Qt.hsva(Theme.accentHue, Math.max(0.45, Theme.accentRaw.hsvSaturation), 0.6, 1) : neon ? Theme.neonInfo : mist ? Theme.mistAccent : Theme.accentRaw
 
         width: root.tileWidth
         height: frame.height + 8 + label.height
@@ -74,16 +78,18 @@ MorphPanel {
             sourceSize.width: 360
           }
 
-          // Cream's line.
+          // The line along the top.
           Rectangle {
-            visible: tile.cream
+            visible: tile.hanging
             width: parent.width
             height: 3
-            color: Theme.cream
+            color: tile.ground
           }
 
           // Workspaces, the island and the status, as that skin's bar has them.
+          // (The Dynamic island has them all in its one pill.)
           Rectangle {
+            visible: !tile.island
             x: tile.cream ? 0 : 5
             y: tile.cream ? 0 : 5
             width: tile.cream ? 38 : 32
@@ -112,20 +118,37 @@ MorphPanel {
           }
           Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: tile.cream ? 0 : 5
-            width: 30
-            height: tile.cream ? 14 : 9
+            y: tile.hanging ? 0 : 5
+            width: tile.island ? 60 : 30
+            height: tile.hanging ? 14 : 9
             radius: tile.neon ? 0 : height / 2
-            topLeftRadius: tile.cream ? 0 : radius
-            topRightRadius: tile.cream ? 0 : radius
-            color: tile.cream ? Theme.cream : tile.mist ? Qt.rgba(0.03, 0.03, 0.04, 0.78) : "#050403"
-            border.width: 1
+            topLeftRadius: tile.hanging ? 0 : radius
+            topRightRadius: tile.hanging ? 0 : radius
+            color: tile.creamy ? Theme.cream : tile.mist ? Qt.rgba(0.03, 0.03, 0.04, 0.78) : "#050403"
+            border.width: tile.island ? 0 : 1
             border.color: tile.neon ? tile.edge : Qt.rgba(1, 1, 1, 0.2)
+
+            Row {
+              visible: tile.island
+              anchors.horizontalCenter: parent.horizontalCenter
+              y: 6
+              spacing: 3
+              Repeater {
+                model: tile.island ? 3 : 0
+                delegate: Rectangle {
+                  required property int index
+                  width: index === 0 ? 9 : 4
+                  height: 4
+                  radius: 2
+                  color: index === 0 ? tile.mark : Qt.rgba(tile.line.r, tile.line.g, tile.line.b, 0.6)
+                }
+              }
+            }
           }
 
           // A panel with a couple of lines and a switch.
           Item {
-            x: parent.width - width - (tile.cream ? 0 : tile.mist ? 10 : 6)
+            x: tile.island ? (parent.width - width) / 2 : parent.width - width - (tile.cream ? 0 : tile.mist ? 10 : 6)
             y: tile.cream ? 0 : 20
             width: 54
             height: tile.cream ? 60 : 46
@@ -220,15 +243,37 @@ MorphPanel {
     }
   }
 
-  // Cream's two finishes, only while it is on.
-  Row {
+  // Cream's two finishes and the Dynamic island's two colours, each only while
+  // that skin is on.
+  Choice {
     visible: Skin.cream
+    title: "Finish"
+    options: [["solid", "Solid"], ["frosted", "Frosted"]]
+    value: Skin.finish
+    onPicked: id => Skin.setFinish(id)
+  }
+  Choice {
+    visible: Skin.island
+    title: "Colour"
+    options: [["black", "Black"], ["cream", "Cream"]]
+    value: Skin.islandColor
+    onPicked: id => Skin.setIslandColor(id)
+  }
+
+  component Choice: Row {
+    id: choice
+
+    property string title: ""
+    property var options: []
+    property string value: ""
+    signal picked(string id)
+
     spacing: 8
 
     Text {
       renderType: Theme.textRender
       anchors.verticalCenter: parent.verticalCenter
-      text: "Finish"
+      text: choice.title
       rightPadding: 6
       font.family: Theme.textFamily
       font.pixelSize: Theme.fontSize
@@ -236,13 +281,13 @@ MorphPanel {
     }
 
     Repeater {
-      model: [["solid", "Solid"], ["frosted", "Frosted"]]
+      model: choice.options
 
       delegate: Rectangle {
         id: chip
 
         required property var modelData
-        readonly property bool current: Skin.finish === modelData[0]
+        readonly property bool current: choice.value === modelData[0]
 
         width: chipText.implicitWidth + 26
         height: 28
@@ -264,7 +309,7 @@ MorphPanel {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onClicked: Skin.setFinish(chip.modelData[0])
+          onClicked: choice.picked(chip.modelData[0])
         }
       }
     }

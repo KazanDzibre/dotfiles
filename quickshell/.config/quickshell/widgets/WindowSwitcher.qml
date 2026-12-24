@@ -1,6 +1,7 @@
 // WindowSwitcher.qml — the window-title pill, opened out into every open
 // window. Same morph as the control center, growing rightwards from the left
-// of the bar. Click a window to go to it, × closes it.
+// of the bar (in the Dynamic island skin, out of the middle of the pill). Click a
+// window to go to it, × closes it.
 //
 // Neon: cut-corner tiles with a hairline that lights up on hover, the active
 // window in the hot colour with a solid underline, numbered slots, and a

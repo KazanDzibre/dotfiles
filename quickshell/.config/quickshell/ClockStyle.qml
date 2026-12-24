@@ -41,9 +41,9 @@ Singleton {
   // On Cream the glowing ones are printed instead, or they vanish.
   function tint(accent) {
     if (root.skin === "amber")
-      return Skin.cream ? "#a35c00" : "#ffb000";
+      return Skin.creamy ? "#a35c00" : "#ffb000";
     if (root.skin === "vfd")
-      return Skin.cream ? "#0f766e" : "#7dffd9";
+      return Skin.creamy ? "#0f766e" : "#7dffd9";
     return accent;
   }
   readonly property string name: (root.skins.find(s => s.id === root.skin) ?? root.skins[0]).name

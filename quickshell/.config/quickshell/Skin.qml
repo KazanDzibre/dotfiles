@@ -9,11 +9,15 @@ pragma Singleton
 //   neon   cyberpunk: cut corners, neon glow, Chakra Petch, hazard accents
 //   mist   open air: no pills or borders, text on the wallpaper, panels of fog
 //   cream  paper: a cream line along the top edge that everything hangs from
+//   island Dynamic island: no bar, a line along the top edge and one pill hanging
+//          from it, holding the workspaces, clock and status, and whatever is
+//          live beside them. Black, or Cream's own cream
 //
 // Cream comes in two finishes, solid or frosted (see-through, blurred behind).
 //
 // From a shell: qs ipc call skin set neon | qs ipc call skin next
 //               qs ipc call skin finish frosted | solid
+//               qs ipc call skin islandColor black | cream
 // The fonts: bootstrap/install-skin-fonts.sh (missing ones fall back to Inter).
 //
 // The choice lives in ~/.cache/skin, outside Quickshell, so the rest of the
@@ -47,6 +51,11 @@ Singleton {
       id: "cream",
       name: "Cream",
       blurb: "A cream line along the top that the bar and its panels grow out of"
+    },
+    {
+      id: "island",
+      name: "Dynamic island",
+      blurb: "One pill hanging from the top edge, with everything in it"
     }
   ]
 
@@ -54,6 +63,45 @@ Singleton {
   readonly property bool neon: root.skin === "neon"
   readonly property bool mist: root.skin === "mist"
   readonly property bool cream: root.skin === "cream"
+  readonly property bool island: root.skin === "island"
+  // Everything that hangs from a line along the top edge (CreamTab.qml).
+  readonly property bool hanging: root.cream || root.island
+  // Cream paper and dark ink: Cream itself, or the Dynamic island wearing it.
+  readonly property bool creamy: root.cream || (root.island && root.islandColor === "cream")
+
+  // The Dynamic island's colour, remembered on its own like Cream's finish.
+  property string islandColor: "black"
+
+  function setIslandColor(id) {
+    if ((id !== "black" && id !== "cream") || id === root.islandColor)
+      return;
+    root.islandColor = id;
+    islandColorFile.setText(id);
+  }
+
+  FileView {
+    id: islandColorFile
+    path: Quickshell.cachePath("island-color")
+
+    onLoaded: {
+      const saved = text().trim();
+      if (saved === "black" || saved === "cream")
+        root.islandColor = saved;
+    }
+    onLoadFailed: Qt.callLater(() => islandColorFile.setText(root.islandColor))
+  }
+
+  // Dynamic island: how wide the pill is at rest on each screen, by name. Set by
+  // DynamicIsland.qml; the panels grow out from under its ends (MorphPanel.qml).
+  property var homeWidths: ({})
+
+  function setHomeWidth(screenName, w) {
+    if (root.homeWidths[screenName] === w)
+      return;
+    const all = Object.assign({}, root.homeWidths);
+    all[screenName] = w;
+    root.homeWidths = all;
+  }
 
   // Cream's finish, remembered on its own so it survives trying other skins.
   property string finish: "solid"
@@ -78,8 +126,8 @@ Singleton {
     onLoadFailed: Qt.callLater(() => finishFile.setText(root.finish))
   }
 
-  // Cream: how far the tabs have grown out of the line, 0 to 1 (CreamTab.qml).
-  property real drop: root.cream ? 1 : 0
+  // How far the tabs have grown out of the line, 0 to 1 (CreamTab.qml).
+  property real drop: root.hanging ? 1 : 0
   Behavior on drop {
     NumberAnimation {
       duration: 620
@@ -99,8 +147,9 @@ Singleton {
     file.setText(id);
     // A beat later, so the file is written before theme-sync reads it.
     Quickshell.execDetached(["sh", "-c", "sleep 0.3; exec \"$HOME/.local/bin/theme-sync\" skin"]);
-    // Mist is the calm one: it just appears. Cream grows out of its line.
-    root.glitching = id !== "mist" && id !== "cream";
+    // Mist is the calm one: it just appears. Cream grows out of its line, and
+    // the Dynamic island's pill out of the island.
+    root.glitching = id !== "mist" && id !== "cream" && id !== "island";
     glitchEnd.restart();
   }
 
@@ -138,6 +187,9 @@ Singleton {
     }
     function finish(id: string): void {
       root.setFinish(id);
+    }
+    function islandColor(id: string): void {
+      root.setIslandColor(id);
     }
     function get(): string {
       return root.skin;
