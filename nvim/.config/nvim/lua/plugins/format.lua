@@ -30,8 +30,8 @@ return {
             lua = { "stylua" },
             python = { "ruff_format" },
             rust = { "rustfmt" },
-            c = { "clang_format" },
-            cpp = { "clang_format" },
+            c = { "clang_format_keep" },
+            cpp = { "clang_format_keep" },
             cs = { "csharpier" },
             sh = { "shfmt" },
             bash = { "shfmt" },
@@ -56,22 +56,37 @@ return {
             --
             -- clang-format always splits `int a = 1; int b = 2;` onto two lines
             -- and no setting stops it, so a line holding more than one
-            -- statement is left exactly as written: clang-format is told to
-            -- format every other line (--lines) and skips those.
-            clang_format = {
-                prepend_args = function(_, ctx)
-                    local args = {}
-                    local own = vim.fs.find({ ".clang-format", "_clang-format" }, { upward = true, path = ctx.dirname })
-                    if #own > 0 then
-                        table.insert(args, "--style=file")
-                    else
-                        table.insert(args, "--style=file:" .. vim.fn.stdpath("config") .. "/clang-format.yaml")
+            -- statement is kept as written: it goes to clang-format between
+            -- `// clang-format off` and `on` markers, and comes back re-indented
+            -- to where the marker landed, with the markers taken out again.
+            -- (--lines can't do this: when the code around needs re-indenting,
+            -- clang-format reformats the skipped line anyway.)
+            clang_format_keep = {
+                meta = {
+                    url = "https://clang.llvm.org/docs/ClangFormat.html",
+                    description = "clang-format, keeping lines with several statements as written.",
+                },
+                -- Selections are handled below (--lines). Declaring this tells
+                -- conform so; otherwise it formats the whole file and keeps only
+                -- the changes that touch the selection, which in a messy file
+                -- is all of them.
+                range_args = function()
+                    return {}
+                end,
+                format = function(_, ctx, lines, callback)
+                    local exe = vim.fn.exepath("clang-format")
+                    if exe == "" then
+                        callback("clang-format not found (:MasonInstall clang-format)")
+                        return
                     end
 
-                    local lines = vim.api.nvim_buf_get_lines(ctx.buf, 0, -1, false)
+                    local own = vim.fs.find({ ".clang-format", "_clang-format" }, { upward = true, path = ctx.dirname })
+                    local style = #own > 0 and "--style=file"
+                        or ("--style=file:" .. vim.fn.stdpath("config") .. "/clang-format.yaml")
+
+                    -- Semicolons outside parentheses (not a for loop's header),
+                    -- strings, chars and // comments.
                     local function statements(line)
-                        -- Semicolons outside parentheses (not a for loop's header),
-                        -- strings, chars and // comments.
                         local depth, count, i, n = 0, 0, 1, #line
                         while i <= n do
                             local c = line:sub(i, i)
@@ -95,27 +110,60 @@ return {
                         return count
                     end
 
-                    local ranges, start, kept = {}, nil, false
+                    -- Unique text after the markers, so a `// clang-format off`
+                    -- of the file's own is never taken for one of these.
+                    local OFF = "// clang-format off: kept as written (nvim)"
+                    local ON = "// clang-format on: kept as written (nvim)"
+                    local input, at, kept = {}, {}, false
                     for n, line in ipairs(lines) do
                         if statements(line) > 1 then
                             kept = true
-                            if start then
-                                table.insert(ranges, "--lines=" .. start .. ":" .. (n - 1))
-                                start = nil
-                            end
-                        elseif not start then
-                            start = n
+                            -- At the line's own indent: where they stay if outside a selection.
+                            local lead = line:match("^%s*")
+                            vim.list_extend(input, { lead .. OFF, line, lead .. ON })
+                            at[n] = { #input - 2, #input }
+                        else
+                            table.insert(input, line)
+                            at[n] = { #input, #input }
                         end
                     end
-                    if not kept then
-                        return args
+
+                    local args = { exe, style, "--assume-filename=" .. ctx.filename }
+                    if ctx.range then
+                        -- A selection: its lines, moved to where they are in the input.
+                        local first = at[ctx.range.start[1]][1]
+                        local last = at[ctx.range["end"][1]][2]
+                        table.insert(args, "--lines=" .. first .. ":" .. last)
                     end
-                    if start then
-                        table.insert(ranges, "--lines=" .. start .. ":" .. #lines)
-                    end
-                    -- Every line kept as is: format nothing rather than everything.
-                    vim.list_extend(args, #ranges > 0 and ranges or { "--lines=1:0" })
-                    return args
+
+                    vim.system(args, { stdin = table.concat(input, "\n") .. "\n", text = true }, function(res)
+                        vim.schedule(function()
+                            if res.code ~= 0 then
+                                callback(res.stderr ~= "" and res.stderr or ("clang-format exited " .. res.code))
+                                return
+                            end
+                            local out = vim.split(res.stdout, "\n", { plain = true })
+                            if out[#out] == "" then
+                                table.remove(out)
+                            end
+                            if not kept then
+                                callback(nil, out)
+                                return
+                            end
+                            local result, i = {}, 1
+                            while i <= #out do
+                                local indent = out[i]:match("^(%s*)" .. vim.pesc(OFF) .. "$")
+                                if indent and out[i + 2] and vim.trim(out[i + 2]) == ON then
+                                    table.insert(result, indent .. (out[i + 1]:gsub("^%s+", "")))
+                                    i = i + 3
+                                else
+                                    table.insert(result, out[i])
+                                    i = i + 1
+                                end
+                            end
+                            callback(nil, result)
+                        end)
+                    end)
                 end,
             },
         },
