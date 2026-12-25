@@ -83,9 +83,12 @@ PanelWindow {
   readonly property bool dropped: Skin.island && !slim && !["term", "park", "quick"].includes(mode)
   // The pill shows its own face, not one of the island's slim messages.
   readonly property bool homeShown: Skin.island && (mode === "clock" || dropped)
-  // Under the pointer it opens up: window title, date, tray, skins.
+  // Pointing at the clock opens it up: window title, date, tray, skins. Once
+  // open it stays while the pointer is anywhere on the pill, so the tray can be
+  // reached. The workspaces and the status don't open it: there it would slide
+  // the dots out from under the pointer, and their workspace previews with them.
   property bool homeWide: false
-  readonly property bool homeWideWanted: homeShown && !dropped && !statusOut && homeHover.hovered
+  readonly property bool homeWideWanted: homeShown && !dropped && !statusOut && (clockHover.hovered || (homeWide && homeHover.hovered))
   onHomeWideWantedChanged: homeWideTimer.restart()
   Timer {
     id: homeWideTimer
@@ -8039,6 +8042,10 @@ PanelWindow {
           id: homeClock
           anchors.verticalCenter: parent.verticalCenter
           spacing: 8
+
+          HoverHandler {
+            id: clockHover
+          }
 
           ClockFace {
             anchors.verticalCenter: parent.verticalCenter

@@ -319,7 +319,7 @@ Item {
           anchors.rightMargin: -2
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: preview.showFor(slot.modelData, slot.mapToItem(null, 0, 0).x + root.windowLeft)
+          onEntered: preview.showFor(slot.modelData, slot, root.windowLeft)
           onExited: preview.hideSoon()
           onClicked: {
             preview.hideNow();

@@ -25,9 +25,25 @@ PanelWindow {
 
   // Moving from one dot to the next, or from a dot onto the card, shouldn't
   // close it, so hiding waits a moment.
-  function showFor(ws, x) {
+  //
+  // The card hangs centred under the hovered dot, and follows it while open:
+  // the Dynamic island can still change width under it (the clock opens it up).
+  property Item anchorItem: null
+  property real anchorLeft: 0
+
+  function place() {
+    if (!root.anchorItem)
+      return;
+    const mid = root.anchorItem.mapToItem(null, root.anchorItem.width / 2, 0).x + root.anchorLeft;
+    // Clamped to the screen, so a dot near either edge keeps the card on it.
+    root.targetX = Math.max(4, Math.min(mid - card.width / 2, root.width - card.width - 4));
+  }
+
+  function showFor(ws, item, left) {
     hideTimer.stop();
-    root.targetX = Math.max(4, x - 30);
+    root.anchorItem = item;
+    root.anchorLeft = left;
+    root.place();
     if (!root.shown) {
       Hyprland.refreshToplevels();
       root.workspace = ws;
@@ -36,6 +52,11 @@ PanelWindow {
       root.pendingWs = ws;
       swap.restart();
     }
+  }
+
+  FrameAnimation {
+    running: root.shown && root.anchorItem !== null
+    onTriggered: root.place()
   }
 
   function hideSoon() {
@@ -76,11 +97,13 @@ PanelWindow {
 
   readonly property var windows: workspace ? Array.from(Hyprland.toplevels.values).filter(t => t.workspace && t.workspace.id === workspace.id && t.wayland) : []
 
+  // Full width, so the card can follow a dot anywhere along the bar; the mask
+  // below keeps the rest of the strip click-through.
   anchors {
     top: true
     left: true
+    right: true
   }
-  implicitWidth: 520
   implicitHeight: 290
   exclusionMode: ExclusionMode.Ignore
   color: "transparent"
@@ -122,7 +145,8 @@ PanelWindow {
 
     opacity: 0
     scale: 0.25
-    transformOrigin: Item.TopLeft
+    // Grows down out of the dot it hangs from.
+    transformOrigin: Item.Top
 
     states: State {
       name: "shown"
