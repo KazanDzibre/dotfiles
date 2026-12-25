@@ -1,29 +1,24 @@
-// WallpaperPicker.qml — the centred wallpaper deck.
+// WallpaperPicker.qml — the wallpaper wheel.
 //
-// A fullscreen overlay on one screen: the desktop stays visible behind a light
-// scrim (Hyprland blurs it, see the `wallpaper-picker` layer rule), and the
-// wallpapers sit in the middle as a fanned deck of slanted cards. The selected
-// one is in front at full size; up to three more fan out behind it on each side,
-// each step smaller and dimmer, so only a slice of each shows.
+// A fullscreen overlay on one screen. Every wallpaper is a thin slice of a big
+// ring, ordered round the colour wheel by the accent it would give the shell,
+// so finding one is pointing at its colour. The picked slice opens wide and
+// its neighbours a little; the picture itself fills the disc in the middle and
+// glows, blurred, behind everything.
 //
-// - click a side card, scroll, or ←/→ to move along the deck
-// - rest the mouse on the front card and it tilts toward the cursor; after half
-//   a second the desktop behind faintly previews it
-// - click the front card or press Enter to apply; WallpaperReveal.qml then grows
-//   it out from the middle of the screen
-// - Esc or a click anywhere else closes
+// - point anywhere on the ring to pick; scroll or ←/→ for the one next to it
+// - click, or press Enter, to apply: the slices spin off outward and the disc
+//   becomes the new wallpaper (WallpaperReveal.qml takes over from it)
+// - N moves the picked one in or out of the Neon skin's set
+// - Esc or a click outside the ring closes
 //
-// The slanted shape is one parallelogram used three ways: the border (a Shape),
-// the image mask (a shared, hidden Shape the MultiEffects sample) and the
-// highlights drawn over the image.
+// Movement is one number: `focus`, the place on the ring that is open right
+// now, gliding toward the picked slice. All slices are laid out from it each
+// frame, and only while it is moving. The ring is turned so that the open
+// slice is always the one under the pointer.
 //
-// In the Neon skin (Skin.qml) the same deck wears the bar's look: the cards'
-// top-left and bottom-right corners are cut, the rim runs cyan into magenta,
-// the backdrop is dark with scanlines, corner brackets lock onto the front
-// card, and a readout names it, counts the deck and lists its palette in hex.
+// The drawing is in shaders/ (wheelslice, wheeldisc, softbackdrop).
 import QtQuick
-import QtQuick.Effects
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import qs
@@ -32,72 +27,77 @@ PanelWindow {
   id: root
 
   // --------------------------------------------------------------- geometry
-  readonly property int cardW: 440
-  readonly property int cardH: 268
-  readonly property real slant: cardW * 0.14   // how far the top edge leans right
-  readonly property int rimWidth: 2
-
-  // The deck, by distance from the front card: horizontal offset, scale and
-  // opacity. Index 4 is "waiting behind the stack", invisible.
-  readonly property var deckX: [0, 225, 300, 360, 400]
-  readonly property var deckScale: [1, 0.8, 0.64, 0.5, 0.4]
-  readonly property var deckOpacity: [1, 1, 0.8, 0.5, 0]
+  // Laid out for 1440x900 and scaled to the screen.
+  readonly property real u: Math.min(width / 1440, height / 900)
+  readonly property real ringOuter: 412 * u
+  readonly property real ringInner: 268 * u
+  readonly property real discRadius: 253 * u
+  // How much wider the open slice and its neighbours are, in degrees, and how
+  // far they stand out, by distance from the open one.
+  readonly property var widen: [17, 7, 4.5, 2.5, 1, 0]
+  readonly property var raise: [26, 12, 6, 0, 0, 0]
 
   // ------------------------------------------------------------------ state
   property bool opened: false
-  property int selected: 0
+  property bool launching: false   // applied: flying apart, waiting for the reveal
+  property string selectedPath: ""
 
   // Nothing decodes until the first open, so a picker nobody uses costs nothing.
   property bool primed: false
 
-  // Pointer over the front card, normalised to -1..1 on each axis.
-  property bool hovering: false
-  property real tx: 0
-  property real ty: 0
-  property bool peeking: false
-
-  // The deck for the current skin: every wallpaper in Glass, the neon folder's
-  // in Neon (Wallpaper.qml).
-  readonly property var deckFiles: Wallpaper.deck
-  readonly property int count: deckFiles.length
-  readonly property string selectedPath: count > 0 ? deckFiles[Math.max(0, Math.min(count - 1, selected))] : ""
-
-  // Neon: the selected wallpaper's own pair of neon colours, so browsing
-  // previews the scheme it would give the desktop.
-  readonly property var selPair: Theme.neonPair(selPalette)
-  property color selInfo: selPair[0]
-  property color selLive: selPair[1]
-  Behavior on selInfo {
-    ColorAnimation {
-      duration: 500
-    }
+  // The wallpapers for the current skin, round the wheel by hue.
+  readonly property var ring: {
+    const all = Wallpaper.deck.map(path => {
+      const accent = Wallpaper.accentFor(path);
+      return {
+        path: path,
+        accent: accent,
+        hue: accent.hsvHue,
+        light: accent.hslLightness
+      };
+    });
+    all.sort((a, b) => a.hue - b.hue || a.light - b.light || (a.path < b.path ? -1 : 1));
+    return all;
   }
-  Behavior on selLive {
-    ColorAnimation {
-      duration: 500
-    }
-  }
-  function alpha(c, a) {
-    return Qt.rgba(c.r, c.g, c.b, a);
+  readonly property int count: ring.length
+  readonly property int selected: ring.findIndex(e => e.path === selectedPath)
+  // Where the picked one was, for when it leaves the ring (N in Neon).
+  property int lastPlace: 0
+
+  onSelectedChanged: if (selected >= 0)
+    lastPlace = selected
+  onRingChanged: {
+    if (count > 0 && ring.findIndex(e => e.path === selectedPath) < 0)
+      root.selectedPath = ring[Math.min(lastPlace, count - 1)].path;
+    root.focusAt = Math.max(0, root.selected);
+    root.layOut();
   }
 
-  // Moving a wallpaper in or out of the neon folder changes the deck; stay on
-  // the same picture if it is still in it, else on the same place.
-  property string lastPath: ""
-  onSelectedPathChanged: if (selectedPath.length > 0)
-    lastPath = selectedPath
-  onDeckFilesChanged: {
-    const i = deckFiles.indexOf(lastPath);
-    root.selected = i >= 0 ? i : Math.max(0, Math.min(root.selected, deckFiles.length - 1));
-  }
   readonly property var selPalette: Wallpaper.paletteFor(selectedPath)
+  readonly property var selPair: Theme.neonPair(selPalette)
 
-  // What the theme would turn into; tints the border and glow as you browse.
-  property color selAccent: Wallpaper.accentFor(selectedPath)
+  // Tints the disc's ring and glow as you browse.
+  property color selAccent: Skin.neon ? selPair[0] : Wallpaper.accentFor(selectedPath)
+  property color selHalo: Skin.neon ? selPair[1] : Wallpaper.accentFor(selectedPath)
   Behavior on selAccent {
     ColorAnimation {
-      duration: 600
+      duration: 350
     }
+  }
+  Behavior on selHalo {
+    ColorAnimation {
+      duration: 350
+    }
+  }
+
+  // The file's name, without extension, resolution or download number. A
+  // Wallhaven code says nothing, so those are just numbered.
+  readonly property string selName: {
+    const base = Wallpaper.baseName(selectedPath).replace(/\.[^.]+$/, "");
+    if (/^wallhaven/i.test(base) || base.length === 0)
+      return "Wallpaper " + (Wallpaper.files.indexOf(selectedPath) + 1);
+    const name = base.replace(/[-_. ]*\d{3,5}x\d{3,5}([-_]\d+)?/i, "").replace(/[-_.]+/g, " ").trim();
+    return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
   function toggle() {
@@ -105,71 +105,213 @@ PanelWindow {
   }
 
   function open() {
+    if (root.launching)
+      return;
     root.primed = true;
     Wallpaper.rescan();
-    const i = root.deckFiles.indexOf(Wallpaper.currentSource);
-    if (i >= 0)
-      root.selected = i;
-    root.endHover();
+    if (root.ring.some(e => e.path === Wallpaper.currentSource))
+      root.selectedPath = Wallpaper.currentSource;
+    else if (root.selected < 0 && root.count > 0)
+      root.selectedPath = root.ring[0].path;
+    root.focusAt = Math.max(0, root.selected);
+    root.layOut();
+    pointer.armed = false;
+    pointer.scrolled = 0;
+    leave.stop();
+    fade.stop();
+    root.burst = 0;
+    root.presence = 1;
+    root.discPresence = 1;
     root.opened = true;
+    enter.restart();
   }
 
   function close() {
-    root.endHover();
+    if (!root.opened || root.launching)
+      return;
     root.opened = false;
+    enter.stop();
+    leave.restart();
   }
 
   function step(delta) {
-    if (count === 0)
+    if (count === 0 || launching)
       return;
-    root.endHover();
-    root.selected = ((root.selected + delta) % count + count) % count;
+    const from = Math.max(0, selected);
+    root.selectedPath = root.ring[((from + delta) % count + count) % count].path;
   }
 
   function applySelected() {
-    if (selectedPath.length === 0 || Wallpaper.applying)
+    if (selectedPath.length === 0 || Wallpaper.applying || launching)
       return;
-    if (selectedPath !== Wallpaper.currentSource)
-      Wallpaper.apply(selectedPath);
-    root.close();
-  }
-
-  function endHover() {
-    peekTimer.stop();
-    root.hovering = false;
-    root.peeking = false;
-    root.tx = 0;
-    root.ty = 0;
-  }
-
-  // The four corners of the parallelogram, pulled in by `i` px on every side
-  // (the slanted sides measured square to the edge, so the rim is even).
-  function poly(i) {
-    const w = cardW, h = cardH, s = slant;
-    const dx = i / Math.cos(Math.atan(s / h));
-    const p0 = Qt.point(s * (1 - i / h) + dx, i), p1 = Qt.point(w - s * i / h - dx, i);
-    const p2 = Qt.point(w - s * (h - i) / h - dx, h - i), p3 = Qt.point(s * i / h + dx, h - i);
-    if (!Skin.neon)
-      return [p0, p1, p2, p3, p0];
-    // Neon: cut the top-left and bottom-right corners, `c` along each edge.
-    const c = neonCut - i * 0.4;
-    function toward(a, b) {
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      return Qt.point(a.x + (b.x - a.x) * c / len, a.y + (b.y - a.y) * c / len);
+    if (selectedPath === Wallpaper.currentSource) {
+      root.close();
+      return;
     }
-    const a = toward(p0, p1), b = toward(p0, p3), d = toward(p2, p1), e = toward(p2, p3);
-    return [a, p1, d, e, p3, b, a];
+    Wallpaper.launchScreen = root.screen ? root.screen.name : "";
+    Wallpaper.launchRadius = root.discRadius;
+    Wallpaper.apply(selectedPath);
+    if (!Wallpaper.applying) {
+      // It refused (a video whose first frame isn't ready yet).
+      Wallpaper.launchRadius = 0;
+      return;
+    }
+    enter.stop();
+    root.entry = 1;
+    root.launching = true;
+    root.opened = false;
+    fly.restart();
+    giveUp.restart();
   }
 
-  readonly property real neonCut: 30
-
-  readonly property var outerPoly: poly(0)
-  readonly property var innerPoly: poly(rimWidth)
-
+  // The reveal has started from exactly where the disc is; let go of it.
+  Connections {
+    target: Wallpaper
+    function onRevealBegan() {
+      if (root.launching)
+        fade.restart();
+    }
+  }
   Timer {
-    id: peekTimer
-    interval: 500
-    onTriggered: root.peeking = root.hovering && root.opened && root.selectedPath !== Wallpaper.currentSource
+    id: giveUp
+    interval: 3500
+    onTriggered: if (root.launching)
+      fade.restart()
+  }
+
+  // ------------------------------------------------------------- animations
+  property real entry: 0         // 0 → 1 as the ring fans in
+  property real burst: 0         // 0 → 1 as it flies apart
+  property real presence: 0      // everything but the disc
+  property real discPresence: 0
+
+  NumberAnimation {
+    id: enter
+    target: root
+    property: "entry"
+    from: 0
+    to: 1
+    duration: 900
+  }
+  ParallelAnimation {
+    id: leave
+    NumberAnimation {
+      target: root
+      properties: "presence,discPresence"
+      to: 0
+      duration: 220
+      easing.type: Easing.OutCubic
+    }
+    NumberAnimation {
+      target: root
+      property: "entry"
+      to: 0.55
+      duration: 220
+      easing.type: Easing.InCubic
+    }
+  }
+  ParallelAnimation {
+    id: fly
+    NumberAnimation {
+      target: root
+      property: "burst"
+      from: 0
+      to: 1
+      duration: 620
+    }
+    NumberAnimation {
+      target: root
+      property: "presence"
+      to: 0
+      duration: 520
+      easing.type: Easing.InOutQuad
+    }
+  }
+  SequentialAnimation {
+    id: fade
+    NumberAnimation {
+      target: root
+      property: "discPresence"
+      to: 0
+      duration: 160
+    }
+    ScriptAction {
+      script: {
+        giveUp.stop();
+        root.presence = 0;
+        root.launching = false;
+      }
+    }
+  }
+
+  // ----------------------------------------------------------------- layout
+  property real focusAt: 0
+  // Per slice: middle and half width in degrees, and how far it stands out.
+  property var mids: []
+  property var halves: []
+  property var raised: []
+
+  function along(table, d) {
+    if (d >= table.length - 1)
+      return 0;
+    const i = Math.floor(d);
+    return table[i] + (table[i + 1] - table[i]) * (d - i);
+  }
+
+  function layOut() {
+    const n = root.count;
+    if (n === 0) {
+      root.mids = [];
+      return;
+    }
+    const f = root.focusAt, extra = [], up = [];
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+      let d = Math.abs(k - f);
+      d = Math.min(d, n - d);
+      extra.push(root.along(root.widen, d));
+      up.push(root.along(root.raise, d) * root.u);
+      sum += extra[k];
+    }
+    const share = Math.max(0, 360 - sum) / n;
+    const mids = [], halves = [];
+    let at = 0;
+    for (let k = 0; k < n; k++) {
+      const w = extra[k] + share;
+      mids.push(at + w / 2);
+      halves.push(w / 2);
+      at += w;
+    }
+    // Turn the ring so the open place sits where an evenly divided ring would
+    // have it: that keeps it under the pointer.
+    const i = Math.floor(f), t = f - i;
+    const next = i + 1 < n ? mids[i + 1] : mids[0] + 360;
+    const turn = (f + 0.5) / n * 360 - (mids[Math.min(i, n - 1)] + (next - mids[Math.min(i, n - 1)]) * t);
+    root.halves = halves;
+    root.raised = up;
+    root.mids = mids.map(m => m + turn);
+  }
+
+  onUChanged: layOut()
+
+  FrameAnimation {
+    running: root.visible && root.selected >= 0 && root.focusAt !== root.selected
+    onTriggered: {
+      const n = root.count;
+      let gap = root.selected - root.focusAt;
+      // The short way round.
+      if (gap > n / 2)
+        gap -= n;
+      else if (gap < -n / 2)
+        gap += n;
+      if (Math.abs(gap) < 0.004) {
+        root.focusAt = root.selected;
+      } else {
+        const f = root.focusAt + gap * (1 - Math.exp(-Math.min(0.05, frameTime) * 13));
+        root.focusAt = ((f % n) + n) % n;
+      }
+      root.layOut();
+    }
   }
 
   // ----------------------------------------------------------------- window
@@ -183,149 +325,115 @@ PanelWindow {
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
   focusable: true
+  // While it flies apart, clicks already belong to the desktop.
+  mask: Region {
+    width: root.opened ? root.width : 0
+    height: root.opened ? root.height : 0
+  }
 
   WlrLayershell.namespace: "quickshell:wallpaper-picker"
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-  // Held up for the length of the exit animation.
-  visible: opened || stage.opacity > 0.001
+  visible: opened || launching || presence > 0.001 || discPresence > 0.001
 
-  // ------------------------------------------------------- desktop preview
-  // A soft stand-in for the real thing: the thumbnail, blurred, at 60%.
-  Image {
-    id: peekSource
-    anchors.fill: parent
+  // --------------------------------------------------------------- pictures
+  // Two images taking turns, so a new picture only shows once it has loaded.
+  component Pair: Item {
+    id: pair
+    property string path: ""
+    property size decode: Qt.size(720, 0)
+    property int fadeTime: 260
+    property bool secondOnTop: false
+    property real blend: secondOnTop ? 1 : 0
+    property alias first: imageA
+    property alias second: imageB
     visible: false
-    source: root.primed && root.selectedPath ? "file://" + Wallpaper.thumbFor(root.selectedPath) : ""
-    fillMode: Image.PreserveAspectCrop
-    asynchronous: true
-  }
 
-  MultiEffect {
-    anchors.fill: parent
-    source: peekSource
-    blurEnabled: true
-    blur: 0.35
-    blurMax: 32
-    opacity: root.peeking && root.opened ? 0.6 : 0
-
-    Behavior on opacity {
+    Behavior on blend {
       NumberAnimation {
-        duration: 700
-        easing.type: Easing.InOutQuad
+        duration: pair.fadeTime
+        easing.type: Easing.OutCubic
       }
     }
-  }
 
-  // The scrim. Light on purpose: you should still see your desktop, just
-  // softened. Hyprland's blur is what does the softening.
-  Rectangle {
-    anchors.fill: parent
-    color: Skin.neon ? Qt.rgba(0.01, 0.012, 0.03, 0.62) : Qt.rgba(0.012, 0.02, 0.035, 0.22)
-
-    MouseArea {
-      anchors.fill: parent
-      onClicked: root.close()
-      onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
+    function aspect(img) {
+      return img.implicitHeight > 0 ? img.implicitWidth / img.implicitHeight : 1.6;
     }
-  }
-
-  // Neon: scanlines and a faint grid over the scrim. Painted once per size,
-  // so it costs nothing while the deck moves.
-  Canvas {
-    anchors.fill: parent
-    visible: Skin.neon && root.visible
-    enabled: false
-    opacity: stage.opacity
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
-    onVisibleChanged: if (visible)
-      requestPaint()
-    onPaint: {
-      const ctx = getContext("2d");
-      ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
-      for (let y = 0; y < height; y += 3)
-        ctx.fillRect(0, y, width, 1);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
-      for (let x = 0; x < width; x += 48)
-        ctx.fillRect(x, 0, 1, height);
-      for (let y = 0; y < height; y += 48)
-        ctx.fillRect(0, y, width, 1);
-    }
-  }
-
-  // ------------------------------------------------------------ shared mask
-  // Every card's image is masked by this one hidden layer.
-  Item {
-    id: innerMask
-    width: root.cardW
-    height: root.cardH
-    visible: false
-    layer.enabled: true
-
-    Shape {
-      anchors.fill: parent
-      preferredRendererType: Shape.CurveRenderer
-
-      ShapePath {
-        strokeColor: "transparent"
-        fillColor: "white"
-        PathPolyline {
-          path: root.innerPoly
-        }
+    // Shows the picked picture if either image has it, else loads it into the
+    // one underneath. Only the picked one may ever come out on top: both can
+    // reload on their own (when the window comes back, say), in any order.
+    function load() {
+      if (pair.path.length === 0)
+        return;
+      const url = "file://" + pair.path;
+      const under = pair.secondOnTop ? imageA : imageB;
+      if (imageA.shown !== url && imageB.shown !== url) {
+        under.shown = url;
+        under.source = url;
       }
+      pair.ready(imageA);
+      pair.ready(imageB);
     }
+    function ready(img) {
+      if (img.status === Image.Ready && img.shown === "file://" + pair.path)
+        pair.secondOnTop = img === imageB;
+    }
+    onPathChanged: load()
+
+    Image {
+      id: imageA
+      property string shown: ""
+      visible: false
+      asynchronous: true
+      sourceSize: pair.decode
+      onStatusChanged: pair.ready(imageA)
+    }
+    Image {
+      id: imageB
+      property string shown: ""
+      visible: false
+      asynchronous: true
+      sourceSize: pair.decode
+      onStatusChanged: pair.ready(imageB)
+    }
+  }
+
+  readonly property string selThumb: primed && selectedPath ? Wallpaper.thumbFor(selectedPath) : ""
+
+  Pair {
+    id: discPictures
+    decode: Qt.size(720, 0)
+    path: root.selThumb
+  }
+  // Once you stop on one, the disc sharpens from the thumbnail to the original.
+  Pair {
+    id: sharpPictures
+    decode: Qt.size(0, Math.round(root.discRadius * 2))
+    fadeTime: 0
+  }
+  Timer {
+    id: settle
+    interval: 280
+    running: root.opened && root.focusAt === root.selected && root.selectedPath !== ""
+    onTriggered: sharpPictures.path = Wallpaper.isVideo(root.selectedPath) ? Wallpaper.stillFor(root.selectedPath) : root.selectedPath
+  }
+  readonly property string sharpWanted: selectedPath === "" ? "" : "file://" + (Wallpaper.isVideo(selectedPath) ? Wallpaper.stillFor(selectedPath) : selectedPath)
+  readonly property Image sharpTop: sharpPictures.secondOnTop ? sharpPictures.second : sharpPictures.first
+  readonly property bool sharp: sharpWanted !== "" && sharpTop.shown === sharpWanted && sharpTop.status === Image.Ready
+
+  Pair {
+    id: glowPictures
+    decode: Qt.size(48, 30)
+    fadeTime: 500
+    path: root.selThumb
   }
 
   // ------------------------------------------------------------------ stage
   Item {
     id: stage
-
     anchors.fill: parent
     focus: true
-
-    opacity: 0
-    scale: 0.9
-    property real lift: 40
-    transform: Translate {
-      y: stage.lift
-    }
-
-    states: State {
-      name: "open"
-      when: root.opened
-      PropertyChanges {
-        stage.opacity: 1
-        stage.scale: 1
-        stage.lift: 0
-      }
-    }
-
-    transitions: [
-      Transition {
-        to: "open"
-        NumberAnimation {
-          property: "opacity"
-          duration: 500
-          easing.type: Easing.OutCubic
-        }
-        NumberAnimation {
-          properties: "scale,lift"
-          duration: 900
-          easing.type: Easing.OutExpo
-        }
-      },
-      Transition {
-        from: "open"
-        NumberAnimation {
-          properties: "opacity,scale,lift"
-          duration: 240
-          easing.type: Easing.InCubic
-        }
-      }
-    ]
 
     Keys.onPressed: event => {
       switch (event.key) {
@@ -354,724 +462,304 @@ PanelWindow {
       event.accepted = true;
     }
 
-    // ------------------------------------------------------------- the deck
-    Item {
-      id: deck
+    ShaderEffect {
+      anchors.fill: parent
+      opacity: root.presence * Math.min(1, root.entry * 3)
+      property var first: glowPictures.first
+      property var second: glowPictures.second
+      property vector2d texels: Qt.vector2d(48, 30)
+      property real blend: glowPictures.blend
+      property real light: Skin.neon ? 0.3 : 0.42
+      fragmentShader: Qt.resolvedUrl("shaders/softbackdrop.frag.qsb")
+    }
 
-      width: root.cardW
-      height: root.cardH
+    // Neon: scanlines and a faint grid. Painted once per size, so it costs
+    // nothing while the wheel moves.
+    Canvas {
+      anchors.fill: parent
+      visible: Skin.neon && root.visible
+      enabled: false
+      opacity: root.presence
+      onWidthChanged: requestPaint()
+      onHeightChanged: requestPaint()
+      onVisibleChanged: if (visible)
+        requestPaint()
+      onPaint: {
+        const ctx = getContext("2d");
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+        for (let y = 0; y < height; y += 3)
+          ctx.fillRect(0, y, width, 1);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
+        for (let x = 0; x < width; x += 48)
+          ctx.fillRect(x, 0, 1, height);
+        for (let y = 0; y < height; y += 48)
+          ctx.fillRect(0, y, width, 1);
+      }
+    }
+
+    MouseArea {
+      id: pointer
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: root.opened && reach(mouseX, mouseY) < root.ringOuter + 34 * root.u ? Qt.PointingHandCursor : Qt.ArrowCursor
+
+      // The pointer may already be on the ring when the wheel opens; it only
+      // counts once it has really moved.
+      property bool armed: false
+      property bool placed: false
+      property real startX: 0
+      property real startY: 0
+      property real scrolled: 0
+
+      function reach(x, y) {
+        return Math.hypot(x - width / 2, y - height / 2);
+      }
+      onEntered: placed = false
+      onPositionChanged: mouse => {
+        if (!root.opened || root.count === 0)
+          return;
+        if (!armed) {
+          if (!placed) {
+            placed = true;
+            startX = mouse.x;
+            startY = mouse.y;
+          }
+          if (Math.hypot(mouse.x - startX, mouse.y - startY) < 6)
+            return;
+          armed = true;
+        }
+        const r = reach(mouse.x, mouse.y);
+        if (r < root.discRadius + 6 * root.u || r > root.ringOuter + 60 * root.u)
+          return;
+        const turn = (Math.atan2(mouse.x - width / 2, height / 2 - mouse.y) / (2 * Math.PI) + 1) % 1;
+        root.selectedPath = root.ring[Math.min(root.count - 1, Math.floor(turn * root.count))].path;
+      }
+      onClicked: mouse => reach(mouse.x, mouse.y) < root.ringOuter + 34 * root.u ? root.applySelected() : root.close()
+      onWheel: wheel => {
+        // A mouse notch is 120; a touchpad sends many small steps.
+        scrolled += wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x;
+        while (Math.abs(scrolled) >= 120) {
+          root.step(scrolled > 0 ? -1 : 1);
+          scrolled -= Math.sign(scrolled) * 120;
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------- ring
+    Item {
+      id: wheel
       anchors.centerIn: parent
-      anchors.verticalCenterOffset: -12
 
       Repeater {
-        model: root.deckFiles
+        model: root.ring
 
         delegate: Item {
-          id: card
+          id: slice
 
-          required property string modelData
-          required property int index
-
-          readonly property int d: {
-            const n = root.count;
-            let v = index - root.selected;
-            if (v > n / 2)
-              v -= n;
-            if (v <= -n / 2)
-              v += n;
-            return v;
-          }
-          readonly property int k: Math.min(Math.abs(d), 4)
-          readonly property bool isFront: d === 0
-          readonly property bool isCurrent: modelData === Wallpaper.currentSource
-          readonly property bool tilting: isFront && root.hovering
-          // Neon: this wallpaper's own neon pair (the front card's animates).
-          readonly property var pair: Skin.neon ? Theme.neonPair(Wallpaper.paletteFor(modelData)) : [Theme.neonInfo, Theme.neonLive]
-          readonly property color info: isFront ? root.selInfo : pair[0]
-          readonly property color live: isFront ? root.selLive : pair[1]
-
-          // Once a card has been near the front its thumbnail stays loaded.
-          property bool everNear: false
-          readonly property bool near: Math.abs(d) <= 4
-          onNearChanged: if (near)
-            everNear = true
-          Component.onCompleted: everNear = near
-
-          width: root.cardW
-          height: root.cardH
-          z: 20 - Math.abs(d)
-
-          x: Math.sign(d) * root.deckX[k]
-          scale: root.deckScale[k]
-          opacity: root.deckOpacity[k]
-          visible: opacity > 0.001
-
-          Behavior on x {
-            NumberAnimation {
-              duration: 800
-              easing.type: Easing.OutQuint
-            }
-          }
-          Behavior on scale {
-            NumberAnimation {
-              duration: 800
-              easing.type: Easing.OutQuint
-            }
-          }
-          Behavior on opacity {
-            NumberAnimation {
-              duration: 550
-              easing.type: Easing.OutCubic
-            }
-          }
-
-          // The tilt. Quick while following the pointer, slow settling back.
-          transform: [
-            Rotation {
-              origin.x: root.cardW / 2
-              origin.y: root.cardH / 2
-              axis {
-                x: 1
-                y: 0
-                z: 0
-              }
-              angle: card.isFront ? -root.ty * 7 : 0
-              Behavior on angle {
-                NumberAnimation {
-                  duration: root.hovering ? 160 : 800
-                  easing.type: root.hovering ? Easing.OutCubic : Easing.OutQuint
-                }
-              }
-            },
-            Rotation {
-              origin.x: root.cardW / 2
-              origin.y: root.cardH / 2
-              axis {
-                x: 0
-                y: 1
-                z: 0
-              }
-              angle: card.isFront ? root.tx * 9 : 0
-              Behavior on angle {
-                NumberAnimation {
-                  duration: root.hovering ? 160 : 800
-                  easing.type: root.hovering ? Easing.OutCubic : Easing.OutQuint
-                }
-              }
-            }
-          ]
-
-          // ---------------------------------------------------------- border
-          // Front: white catching into the accent and back. Behind: a faint edge.
-          Shape {
-            id: rim
-            anchors.fill: parent
-            visible: false
-            layer.enabled: true
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-              strokeColor: "transparent"
-              fillGradient: LinearGradient {
-                x1: 0
-                y1: 0
-                x2: root.cardW
-                y2: root.cardH
-                GradientStop {
-                  position: 0
-                  color: Skin.neon ? (card.isFront ? card.info : root.alpha(card.info, 0.22)) : card.isFront ? Qt.rgba(1, 1, 1, 0.75) : Qt.rgba(1, 1, 1, 0.16)
-                }
-                GradientStop {
-                  position: 0.4
-                  color: Skin.neon ? root.alpha(card.info, card.isFront ? 0.55 : 0.14) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.85) : Qt.rgba(1, 1, 1, 0.16)
-                }
-                GradientStop {
-                  position: 0.72
-                  color: Skin.neon ? root.alpha(card.live, card.isFront ? 0.5 : 0.14) : Qt.rgba(1, 1, 1, card.isFront ? 0.12 : 0.16)
-                }
-                GradientStop {
-                  position: 1
-                  color: Skin.neon ? (card.isFront ? card.live : root.alpha(card.live, 0.22)) : card.isFront ? Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.7) : Qt.rgba(1, 1, 1, 0.16)
-                }
-              }
-              PathPolyline {
-                path: root.outerPoly
-              }
-            }
-          }
-
-          // The border, plus the card's shadow — tinted with the accent on the
-          // front card, so it glows the colour your theme would become.
-          MultiEffect {
-            anchors.fill: rim
-            source: rim
-            shadowEnabled: true
-            blurMax: 64
-            shadowBlur: 1.0
-            shadowScale: card.isFront ? 1.0 : 0.94
-            shadowVerticalOffset: Skin.neon ? 0 : card.isFront ? 22 : 8
-            shadowColor: card.isFront ? (Skin.neon ? root.alpha(card.live, 0.55) : Qt.rgba(root.selAccent.r, root.selAccent.g, root.selAccent.b, 0.5)) : Qt.rgba(0, 0, 0, 0.35)
-            autoPaddingEnabled: true
-          }
-
-          // A spot of light on the border that follows the pointer. Drawn under
-          // the image, so it only shows through the rim.
-          Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            opacity: card.tilting ? 1 : 0
-            Behavior on opacity {
-              NumberAnimation {
-                duration: 400
-              }
-            }
-
-            ShapePath {
-              strokeColor: "transparent"
-              fillGradient: RadialGradient {
-                centerX: (root.tx + 1) / 2 * root.cardW
-                centerY: (root.ty + 1) / 2 * root.cardH
-                focalX: centerX
-                focalY: centerY
-                centerRadius: root.cardW * 0.42
-                focalRadius: 0
-                GradientStop {
-                  position: 0
-                  color: Qt.rgba(1, 1, 1, 0.95)
-                }
-                GradientStop {
-                  position: 1
-                  color: Qt.rgba(1, 1, 1, 0)
-                }
-              }
-              PathPolyline {
-                path: root.outerPoly
-              }
-            }
-          }
-
-          // ----------------------------------------------------------- image
-          Item {
-            id: picture
-            anchors.fill: parent
-            visible: false
-            layer.enabled: true
-            clip: true
-
-            Image {
-              // Slightly oversized so the parallax drift never shows an edge.
-              width: parent.width * 1.1
-              height: parent.height * 1.1
-              x: (parent.width - width) / 2 - (card.tilting ? root.tx * 12 : 0)
-              y: (parent.height - height) / 2 - (card.tilting ? root.ty * 8 : 0)
-              scale: card.tilting ? 1.05 : 1
-
-              source: root.primed && (card.near || card.everNear) ? "file://" + Wallpaper.thumbFor(card.modelData) : ""
-              fillMode: Image.PreserveAspectCrop
-              asynchronous: true
-              sourceSize.width: 720
-
-              Behavior on x {
-                NumberAnimation {
-                  duration: card.tilting ? 220 : 900
-                  easing.type: Easing.OutCubic
-                }
-              }
-              Behavior on y {
-                NumberAnimation {
-                  duration: card.tilting ? 220 : 900
-                  easing.type: Easing.OutCubic
-                }
-              }
-              Behavior on scale {
-                NumberAnimation {
-                  duration: 900
-                  easing.type: Easing.OutQuint
-                }
-              }
-            }
-          }
-
-          MouseArea {
-            id: sideHover
-            anchors.fill: parent
-            enabled: !card.isFront && card.k <= 3
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              root.endHover();
-              root.selected = card.index;
-            }
-          }
-
-          MultiEffect {
-            anchors.fill: parent
-            source: picture
-            maskEnabled: true
-            maskSource: innerMask
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 0.6
-            // Blur would otherwise pad the output past the card, stretching
-            // the mask out of line with the picture.
-            autoPaddingEnabled: false
-
-            // Cards behind the front one are pushed back: darker, greyer, softer.
-            brightness: card.isFront ? 0 : sideHover.containsMouse ? -0.22 : -0.45
-            saturation: card.isFront ? 0.05 : sideHover.containsMouse ? -0.15 : -0.45
-            blurEnabled: true
-            blurMax: 16
-            blur: card.isFront || sideHover.containsMouse ? 0 : 0.12
-
-            Behavior on brightness {
-              NumberAnimation {
-                duration: 600
-              }
-            }
-            Behavior on saturation {
-              NumberAnimation {
-                duration: 600
-              }
-            }
-            Behavior on blur {
-              NumberAnimation {
-                duration: 600
-              }
-            }
-          }
-
-          // ------------------------------------------------------ highlights
-          // A glassy diagonal sheen, always on, and a softer pool of light
-          // under the pointer while tilting.
-          Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-              strokeColor: "transparent"
-              fillGradient: LinearGradient {
-                x1: 0
-                y1: 0
-                x2: root.cardW
-                y2: root.cardH * 0.6
-                GradientStop {
-                  position: 0
-                  color: Qt.rgba(1, 1, 1, 0.2)
-                }
-                GradientStop {
-                  position: 0.3
-                  color: Qt.rgba(1, 1, 1, 0)
-                }
-                GradientStop {
-                  position: 0.7
-                  color: Qt.rgba(1, 1, 1, 0)
-                }
-                GradientStop {
-                  position: 1
-                  color: Qt.rgba(1, 1, 1, 0.07)
-                }
-              }
-              PathPolyline {
-                path: root.innerPoly
-              }
-            }
-          }
-
-          Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            opacity: card.tilting ? 1 : 0
-            Behavior on opacity {
-              NumberAnimation {
-                duration: 400
-              }
-            }
-
-            ShapePath {
-              strokeColor: "transparent"
-              fillGradient: RadialGradient {
-                centerX: (root.tx + 1) / 2 * root.cardW
-                centerY: (root.ty + 1) / 2 * root.cardH
-                focalX: centerX
-                focalY: centerY
-                centerRadius: root.cardW * 0.5
-                focalRadius: 0
-                GradientStop {
-                  position: 0
-                  color: Qt.rgba(1, 1, 1, 0.2)
-                }
-                GradientStop {
-                  position: 1
-                  color: Qt.rgba(1, 1, 1, 0)
-                }
-              }
-              PathPolyline {
-                path: root.innerPoly
-              }
-            }
-          }
-
-          // Marks whichever wallpaper is actually on the desktop.
-          Rectangle {
-            visible: card.isCurrent && Skin.neon
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 70
-            anchors.bottomMargin: 14
-            width: liveText.implicitWidth + 14
-            height: 18
-            color: "#000000"
-            border.width: 1
-            border.color: card.live
-
-            Text {
-              renderType: Theme.textRender
-              id: liveText
-              anchors.centerIn: parent
-              text: "● LIVE"
-              color: card.live
-              font.family: Theme.monoFamily
-              font.pixelSize: 10
-              font.letterSpacing: 1.5
-            }
-          }
-          Rectangle {
-            visible: card.isCurrent && !Skin.neon
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 76
-            anchors.bottomMargin: 16
-            width: 9
-            height: 9
-            radius: 4.5
-            color: Theme.accent
-            border.width: 2
-            border.color: Qt.rgba(0, 0, 0, 0.4)
-          }
-        }
-      }
-
-      // The front card's own input: tilt, peek, and click to apply. Kept
-      // outside the cards so the tilt can't feed back into the pointer maths.
-      MouseArea {
-        anchors.fill: parent
-        z: 100
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-
-        onPositionChanged: mouse => {
-          root.hovering = true;
-          root.tx = Math.max(-1, Math.min(1, mouse.x / width * 2 - 1));
-          root.ty = Math.max(-1, Math.min(1, mouse.y / height * 2 - 1));
-          if (!root.peeking && !peekTimer.running)
-            peekTimer.start();
-        }
-        onExited: root.endHover()
-        onClicked: root.applySelected()
-        onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
-      }
-    }
-
-    // ---------------------------------------------------------- the palette
-    // Five dots that drop out from under the card, one after another, each
-    // time the front card changes.
-    Row {
-      anchors.horizontalCenter: deck.horizontalCenter
-      anchors.top: deck.bottom
-      anchors.topMargin: Skin.neon ? 64 : 28
-      spacing: Skin.neon ? 22 : 10
-
-      Repeater {
-        model: 5
-
-        delegate: Rectangle {
-          id: dot
-
-          required property int index
-
-          property real drop: -16
-          property real grow: 0.4
-
-          width: Skin.neon ? 22 : 14
-          height: Skin.neon ? 12 : 14
-          radius: Skin.neon ? 0 : 7
-          opacity: 0
-          border.width: Skin.neon ? 1 : 1.5
-          border.color: Skin.neon ? root.alpha(root.selInfo, 0.35) : Qt.rgba(1, 1, 1, 0.22)
-
-          // Neon: each swatch carries its hex code.
-          Text {
-            renderType: Theme.textRender
-            visible: Skin.neon
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height + 6
-            text: dot.color.toString().toUpperCase().slice(1)
-            color: Theme.fgDim
-            font.family: Theme.monoFamily
-            font.pixelSize: 9
-          }
-
-          scale: grow * (dotHover.containsMouse ? 1.35 : 1)
-          transform: Translate {
-            y: dot.drop
-          }
-
-          Behavior on scale {
-            NumberAnimation {
-              duration: 220
-              easing.type: Easing.OutBack
-            }
-          }
-
-          SequentialAnimation {
-            id: land
-
-            NumberAnimation {
-              target: dot
-              property: "opacity"
-              to: 0
-              duration: 90
-            }
-            ScriptAction {
-              script: {
-                dot.color = root.selPalette[dot.index] ?? "transparent";
-                dot.drop = -16;
-                dot.grow = 0.4;
-              }
-            }
-            PauseAnimation {
-              duration: 120 + dot.index * 55
-            }
-            ParallelAnimation {
-              NumberAnimation {
-                target: dot
-                property: "opacity"
-                to: dot.index < root.selPalette.length ? 1 : 0
-                duration: 400
-              }
-              NumberAnimation {
-                target: dot
-                property: "drop"
-                to: 0
-                duration: 650
-                easing.type: Easing.OutBack
-              }
-              NumberAnimation {
-                target: dot
-                property: "grow"
-                to: 1
-                duration: 650
-                easing.type: Easing.OutBack
-              }
-            }
-          }
-
-          Connections {
-            target: root
-            function onSelPaletteChanged() {
-              land.restart();
-            }
-            function onOpenedChanged() {
-              if (root.opened)
-                land.restart();
-            }
-          }
-
-          MouseArea {
-            id: dotHover
-            anchors.fill: parent
-            hoverEnabled: true
-          }
-        }
-      }
-    }
-
-    // Glass: whether the front card is in the Neon skin's set, and the key.
-    Text {
-      renderType: Theme.textRender
-      visible: !Skin.neon && root.count > 0 && root.opened
-      anchors.horizontalCenter: deck.horizontalCenter
-      anchors.top: deck.bottom
-      anchors.topMargin: 66
-      text: Wallpaper.isNeon(root.selectedPath) ? "In the Neon set  ·  N removes it" : "N adds it to the Neon set"
-      color: Wallpaper.isNeon(root.selectedPath) ? Theme.accent : Theme.fgDim
-      font.family: Theme.textFamily
-      font.pixelSize: Theme.smallSize
-    }
-
-    // ------------------------------------------------------------ neon HUD
-    // Corner brackets that lock onto the front card each time it changes.
-    Item {
-      id: brackets
-      visible: Skin.neon && root.count > 0
-      anchors.centerIn: deck
-      anchors.verticalCenterOffset: deck.anchors.verticalCenterOffset
-      width: root.cardW + 56
-      height: root.cardH + 40
-
-      property real snap: 1
-      scale: snap
-      SequentialAnimation {
-        id: lockOn
-        NumberAnimation {
-          target: brackets
-          property: "snap"
-          to: 1.08
-          duration: 0
-        }
-        NumberAnimation {
-          target: brackets
-          property: "snap"
-          to: 1
-          duration: 420
-          easing.type: Easing.OutExpo
-        }
-      }
-      Connections {
-        target: root
-        function onSelectedChanged() {
-          lockOn.restart();
-        }
-      }
-
-      Repeater {
-        model: [[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]]
-        delegate: Item {
           required property var modelData
-          x: modelData[0] * (brackets.width - 22)
-          y: modelData[1] * (brackets.height - 22)
-          width: 22
-          height: 22
-          Rectangle {
-            x: parent.modelData[2] > 0 ? 0 : 20
-            width: 2
-            height: 22
-            color: root.selInfo
+          required property int index
+
+          // How far round it is from the picked one, 0 to 1: the ring fans in
+          // and flies apart starting there.
+          readonly property real far: {
+            const d = Math.abs(index - Math.max(0, root.selected));
+            return Math.min(d, root.count - d) / Math.max(1, root.count / 2);
           }
+          readonly property real come: {
+            const t = Math.max(0, Math.min(1, root.entry * 1.8 - far * 0.8));
+            return 1 - Math.pow(1 - t, 4);
+          }
+          readonly property real go: {
+            const t = Math.max(0, Math.min(1, root.burst * 1.45 - far * 0.45));
+            return t * t * t;
+          }
+
+          readonly property real mid: root.mids[index] ?? 0
+          readonly property real half: root.halves[index] ?? 1
+          readonly property real outer: root.ringOuter + (root.raised[index] ?? 0)
+          readonly property bool wide: half > 85
+          readonly property real sweep: half * Math.PI / 180
+          readonly property bool isCurrent: modelData.path === Wallpaper.currentSource
+
+          rotation: mid - (1 - come) * 70 + go * 55
+          opacity: root.presence * Math.min(1, come * 1.6)
+          visible: opacity > 0.002
+          z: index === root.selected ? 1 : 0
+
+          Image {
+            id: thumb
+            visible: false
+            asynchronous: true
+            mipmap: true
+            source: root.primed ? "file://" + Wallpaper.thumbFor(slice.modelData.path) : ""
+            sourceSize.height: 240
+          }
+
+          ShaderEffect {
+            // The box around this piece of ring, with a pixel to spare.
+            width: 2 * slice.outer * (slice.wide ? 1 : Math.sin(slice.sweep)) + 2
+            height: slice.wide ? slice.outer * 2 : slice.outer - root.ringInner * Math.cos(slice.sweep)
+            x: -width / 2
+            y: -slice.outer + (1 - slice.come) * 120 * root.u - slice.go * 620 * root.u
+
+            property var source: thumb
+            property vector2d size: Qt.vector2d(width, height)
+            readonly property real aspect: thumb.implicitHeight > 0 ? thumb.implicitWidth / thumb.implicitHeight : 1.6
+            readonly property real pictureW: Math.max(height * aspect, width)
+            property vector2d picture: Qt.vector2d(pictureW, pictureW / aspect)
+            property real outer: slice.outer
+            property real inner: root.ringInner
+            property real halfAngle: slice.sweep
+            property real gap: root.count > 1 ? 2 * root.u : 0
+            property real strip: 9 * root.u
+            property real light: 0.74 + 0.34 * Math.min(1, (root.raised[slice.index] ?? 0) / (26 * root.u))
+            property real loaded: thumb.status === Image.Ready ? 1 : 0
+            property color accent: slice.modelData.accent
+            Behavior on loaded {
+              NumberAnimation {
+                duration: 300
+              }
+            }
+            fragmentShader: Qt.resolvedUrl("shaders/wheelslice.frag.qsb")
+          }
+
+          // The one on the desktop now.
           Rectangle {
-            y: parent.modelData[3] > 0 ? 0 : 20
-            width: 22
-            height: 2
-            color: root.selInfo
+            visible: slice.isCurrent
+            width: 7 * root.u
+            height: width
+            radius: Skin.neon ? 0 : width / 2
+            rotation: Skin.neon ? 45 : 0
+            x: -width / 2
+            y: -slice.outer - 12 * root.u
+            color: "white"
+            opacity: 1 - root.burst
           }
         }
       }
     }
 
-    // Above the deck: what this is and where you are in it.
-    Row {
-      visible: Skin.neon && root.count > 0
-      anchors.horizontalCenter: deck.horizontalCenter
-      anchors.bottom: deck.top
-      anchors.bottomMargin: 46
-      spacing: 14
+    // ---------------------------------------------------------------- disc
+    ShaderEffect {
+      id: disc
+      anchors.centerIn: parent
+      width: (root.discRadius + 110 * root.u) * 2
+      height: width
+      visible: root.count > 0
+      opacity: root.discPresence * Math.min(1, root.entry * 4)
+      scale: 0.8 + 0.2 * (1 - Math.pow(1 - Math.min(1, root.entry * 1.5), 4))
 
-      Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
-        width: 34
-        height: 10
+      property var first: root.sharp ? root.sharpTop : discPictures.first
+      property var second: root.sharp ? root.sharpTop : discPictures.second
+      property real side: width
+      property real radius: root.discRadius
+      property real blend: discPictures.blend
+      property real aspect0: discPictures.aspect(root.sharp ? root.sharpTop : discPictures.first)
+      property real aspect1: discPictures.aspect(root.sharp ? root.sharpTop : discPictures.second)
+      property real glow: 1 - Math.min(1, root.burst * 1.5)
+      property color ring: root.selAccent
+      property color halo: root.selHalo
+      fragmentShader: Qt.resolvedUrl("shaders/wheeldisc.frag.qsb")
+    }
+
+    // ------------------------------------------------------------- readout
+    Column {
+      anchors.left: parent.left
+      anchors.bottom: parent.bottom
+      anchors.margins: 44 * root.u
+      spacing: 14
+      visible: root.count > 0
+      opacity: root.presence * Math.max(0, root.entry * 2 - 1)
+
+      Text {
+        renderType: Theme.textRender
+        visible: Skin.neon
+        text: (Wallpaper.neonFiles.length === 0 ? "NEON SET EMPTY // SHOWING ALL" : "NEON SET") + " // " + String(root.selected + 1).padStart(2, "0") + " / " + String(root.count).padStart(2, "0")
         color: Theme.neonHazard
-        // Hazard stripes: black bars across the yellow.
-        Row {
-          anchors.fill: parent
-          spacing: 4
-          clip: true
-          Repeater {
-            model: 6
-            Rectangle {
-              y: -4
-              width: 3
-              height: 18
-              rotation: 35
-              color: "#05060d"
+        font.family: Theme.monoFamily
+        font.pixelSize: 12
+        font.letterSpacing: 2
+      }
+
+      Text {
+        renderType: Theme.textRender
+        width: Math.min(implicitWidth, 270 * root.u)
+        wrapMode: Text.WordWrap
+        text: Skin.neon ? root.selName.toUpperCase() : root.selName
+        color: "#f1f4f8"
+        font.family: Theme.textFamily
+        font.pixelSize: 24
+        font.weight: Skin.neon ? Font.Bold : Font.DemiBold
+        font.letterSpacing: Skin.neon ? 2 : 0
+      }
+
+      Row {
+        spacing: 9
+
+        Repeater {
+          model: 5
+          delegate: Rectangle {
+            required property int index
+            width: 18
+            height: Skin.neon ? 10 : 18
+            radius: Skin.neon ? 0 : 9
+            color: root.selPalette[index] ?? "transparent"
+            visible: index < root.selPalette.length
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.32)
+            Behavior on color {
+              ColorAnimation {
+                duration: 300
+              }
             }
           }
         }
-      }
-      Text {
-        renderType: Theme.textRender
-        anchors.verticalCenter: parent.verticalCenter
-        text: Wallpaper.neonFiles.length === 0 ? "NEON SET EMPTY // SHOWING ALL" : "WALLPAPER // NEON SET"
-        color: Theme.neonHazard
-        font.family: Theme.monoFamily
-        font.pixelSize: 12
-        font.letterSpacing: 3
-      }
-      Text {
-        renderType: Theme.textRender
-        anchors.verticalCenter: parent.verticalCenter
-        text: String(root.selected + 1).padStart(2, "0") + " / " + String(root.count).padStart(2, "0")
-        color: root.selInfo
-        font.family: Theme.monoFamily
-        font.pixelSize: 12
-        font.letterSpacing: 2
+
+        Rectangle {
+          visible: Wallpaper.isVideo(root.selectedPath)
+          width: liveText.implicitWidth + 16
+          height: 18
+          radius: Skin.neon ? 0 : 5
+          color: "#f1f4f8"
+          Text {
+            id: liveText
+            renderType: Theme.textRender
+            anchors.centerIn: parent
+            text: Skin.neon ? "LIVE" : "Live"
+            color: "#10141b"
+            font.family: Theme.textFamily
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+          }
+        }
       }
     }
 
-    // Below the deck: the file's name, in the bar's glitch type.
-    Item {
-      visible: Skin.neon && root.count > 0
-      anchors.horizontalCenter: deck.horizontalCenter
-      anchors.top: deck.bottom
-      anchors.topMargin: 26
-      width: nameText.implicitWidth
-      height: nameText.implicitHeight
-
-      readonly property string name: {
-        const base = root.selectedPath.split("/").pop() ?? "";
-        // Drop the extension and any resolution tag ("-1920x1080").
-        return base.replace(/\.[^.]+$/, "").replace(/[-_. ]*\d{3,5}x\d{3,5}/i, "").replace(/[-_.]+/g, " ").trim().toUpperCase();
-      }
-
-      Text {
-        renderType: Theme.textRender
-        x: -2
-        text: parent.name
-        color: root.selLive
-        opacity: 0.8
-        font: nameText.font
-      }
-      Text {
-        renderType: Theme.textRender
-        x: 2
-        text: parent.name
-        color: root.selInfo
-        opacity: 0.8
-        font: nameText.font
-      }
-      Text {
-        renderType: Theme.textRender
-        id: nameText
-        text: parent.name
-        color: Theme.fg
-        font.family: Theme.textFamily
-        font.pixelSize: 22
-        font.weight: Font.Bold
-        font.letterSpacing: 2
-      }
-    }
-
-    // Keys, at the bottom of the screen.
     Text {
       renderType: Theme.textRender
-      visible: Skin.neon && root.count > 0
-      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.right: parent.right
       anchors.bottom: parent.bottom
-      anchors.bottomMargin: 48
-      text: "←→ BROWSE  ·  ↵ APPLY  ·  N " + (Wallpaper.isNeon(root.selectedPath) ? "REMOVE FROM" : "ADD TO") + " NEON SET  ·  ESC CLOSE"
-      color: Theme.fgDim
-      font.family: Theme.monoFamily
-      font.pixelSize: 11
-      font.letterSpacing: 2
+      anchors.margins: 44 * root.u
+      visible: root.count > 0
+      opacity: root.presence * Math.max(0, root.entry * 2 - 1)
+      horizontalAlignment: Text.AlignRight
+      lineHeight: 1.45
+      readonly property string neonLine: Wallpaper.isNeon(root.selectedPath) ? "N removes it from the Neon set" : "N adds it to the Neon set"
+      text: Skin.neon ? ("Point at a colour\nScroll for the next\nClick to set\n" + neonLine).toUpperCase() : "Point at a colour\nScroll for the next one\nClick to set it\n" + neonLine
+      color: "#d5dce6"
+      font.family: Skin.neon ? Theme.monoFamily : Theme.textFamily
+      font.pixelSize: Skin.neon ? 12 : 14
+      font.letterSpacing: Skin.neon ? 1.5 : 0
     }
 
     // Shown only until the first scan lands.
     Text {
       renderType: Theme.textRender
-      anchors.centerIn: deck
-      visible: root.count === 0
+      anchors.centerIn: parent
+      visible: root.count === 0 && root.opened
       text: Wallpaper.scanning ? "Preparing previews…" : "No images in " + Wallpaper.folder
       font.family: Theme.textFamily
-      font.features: Theme.tabular
       font.pixelSize: Theme.fontSize
       color: "white"
     }

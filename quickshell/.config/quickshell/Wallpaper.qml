@@ -409,6 +409,7 @@ Singleton {
   // watching the file means we also notice wallpapers set from waypaper's GUI
   // or from the CLI, not just the ones set from here.
   FileView {
+    id: configFile
     path: root.configPath
     watchChanges: true
 
@@ -432,7 +433,11 @@ Singleton {
   // ------------------------------------------------------------------ setting
   Process {
     id: setter
-    onExited: root.applying = false
+    onExited: {
+      root.applying = false;
+      // The watch below can miss the last of several quick writes.
+      configFile.reload();
+    }
   }
 
   // ------------------------------------------------------------------ picker
@@ -467,14 +472,21 @@ Singleton {
   }
 
   // ------------------------------------------------------------------ reveal
-  // WallpaperReveal.qml listens for this and grows the new image outward from
-  // the middle of each screen, on a layer just above hyprpaper. waypaper must
+  // WallpaperReveal.qml listens for this and brings the new image in from the
+  // middle of each screen, on a layer just above hyprpaper. waypaper must
   // NOT run until that circle covers every screen: hyprpaper swaps instantly, so
   // starting it alongside the animation shows the new wallpaper behind the
   // growing circle instead of the old one. Each reveal surface reports in via
   // revealCovered(); the last one starts waypaper. The fallback timer covers a
   // surface that never reports (image failed to load, no screens).
   signal revealRequested(string path)
+
+  // The picker's disc turns into the reveal: on the screen it was open on, the
+  // reveal starts at the disc's size, and says when it has, so the picker can
+  // let go of the disc. A radius of 0 means nothing to take over from.
+  signal revealBegan
+  property string launchScreen: ""
+  property real launchRadius: 0
 
   property string queuedPath: ""
   property string queuedVideo: ""
@@ -495,6 +507,7 @@ Singleton {
     root.queuedPath = "";
     root.queuedVideo = "";
     root.coveredCount = 0;
+    root.launchRadius = 0;
     if (path.length === 0)
       return;
     // Remembered before waypaper writes its config, so the video is ready to

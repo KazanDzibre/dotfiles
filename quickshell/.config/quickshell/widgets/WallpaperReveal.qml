@@ -1,11 +1,14 @@
-// WallpaperReveal.qml — the new wallpaper growing out from the middle.
+// WallpaperReveal.qml — the new wallpaper arriving as a drop of liquid glass.
 //
 // hyprpaper can only swap an image, not animate it, so the animation is ours:
 // one layer-shell surface per screen on the Bottom layer — above hyprpaper's
 // Background surface, below every window and the bar. When Wallpaper.apply()
-// fires, each draws the new image masked by a circle that grows from the centre
-// until it covers the screen. Only then does Wallpaper start waypaper, so the
-// old wallpaper stays visible around the circle for the whole animation; once
+// fires, each draws the new image inside a drop that swells from the middle: its
+// rim wobbles and bends the picture like glass, and a ripple runs ahead of it
+// through the old wallpaper (shaders/liquidreveal.frag). Coming from the picker
+// the drop starts as the wheel's disc, same size and same framing, and the
+// picture grows to full size with it. Only once the screen is covered does Wallpaper start waypaper, so the
+// old wallpaper stays visible around the drop for the whole animation; once
 // waypaper is done too, the surface unmaps and what's left is the real
 // wallpaper, pixel for pixel the same.
 //
@@ -13,7 +16,6 @@
 // from a random corner, slightly out of order, each flashing a neon outline as
 // it lands.
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import qs
@@ -30,7 +32,32 @@ Scope {
 
       property bool active: false
       property bool grown: false
-      property real radius: 0
+
+      // The drop, driven by one number running 0 → 1.
+      property real drop: 0
+      property real startRadius: 0
+      property bool held: false
+      property color accent: "white"
+      readonly property real rim: height * 0.16
+      readonly property real wave: height * 0.34
+      // Past the corners by the bent rim, so the last frame is the plain picture.
+      readonly property real fullRadius: Math.sqrt(width * width + height * height) / 2 + rim * 1.25
+      readonly property real radius: {
+        const t = win.drop;
+        const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        return win.startRadius + (win.fullRadius - win.startRadius) * e;
+      }
+      // The picture's scale. From the picker it starts fitted to the disc and
+      // always stays big enough to fill the drop; otherwise a slight zoom.
+      readonly property real zoom: {
+        if (win.startRadius <= 0)
+          return 0.8 + 0.2 * (1 - Math.pow(1 - win.drop, 3));
+        const from = win.startRadius * 2 / image.height, now = win.radius * 2 / image.height;
+        if (from >= 1)
+          return 1;
+        const k = Math.max(0, Math.min(1, (now - from) / (1 - from)));
+        return from + (1 - from) * (1 - (1 - k) * (1 - k));
+      }
 
       // Neon: the block grid. progress runs 0 → 1; a block shows once it
       // passes that block's threshold.
@@ -50,9 +77,6 @@ Scope {
           }
         win.thresholds = t;
       }
-
-      // Half the diagonal reaches the corners; the extra covers the soft edge.
-      readonly property real fullRadius: Math.sqrt(width * width + height * height) / 2 + 80
 
       anchors {
         top: true
@@ -80,10 +104,18 @@ Scope {
           grow.stop();
           finish.stop();
           win.grown = false;
-          win.radius = 0;
+          win.drop = 0;
           win.progress = 0;
           win.shuffleBlocks();
+          win.startRadius = !Skin.neon && win.screen && win.screen.name === Wallpaper.launchScreen ? Wallpaper.launchRadius : 0;
+          // The ripple only needs the old picture roughly: its thumbnail.
+          previous.source = Skin.neon || !Wallpaper.current ? "" : "file://" + Wallpaper.thumbFor(Wallpaper.currentSource);
+          // Give the wheel a moment to fly apart first.
+          win.held = Wallpaper.launchRadius > 0;
+          if (win.held)
+            hold.restart();
           image.source = "file://" + path;
+          win.accent = Wallpaper.accentFor(Wallpaper.queuedVideo || path);
           win.active = true;
           win.tryStart();
         }
@@ -95,12 +127,15 @@ Scope {
 
       // The full-size image decodes asynchronously; start once it's in.
       function tryStart() {
-        if (!win.active || grow.running || win.grown)
+        if (!win.active || win.held || grow.running || win.grown)
           return;
-        if (image.status === Image.Ready)
+        if (image.status === Image.Ready) {
           grow.start();
+          Wallpaper.revealBegan();
+        }
         else if (image.status === Image.Error || image.status === Image.Null) {
           win.active = false;
+          Wallpaper.revealBegan();
           Wallpaper.revealCovered();
         }
       }
@@ -108,6 +143,15 @@ Scope {
       function tryFinish() {
         if (win.active && win.grown && !Wallpaper.applying)
           finish.restart();
+      }
+
+      Timer {
+        id: hold
+        interval: 340
+        onTriggered: {
+          win.held = false;
+          win.tryStart();
+        }
       }
 
       // Give hyprpaper a moment to actually put the new frame up before we
@@ -118,8 +162,10 @@ Scope {
         onTriggered: {
           win.active = false;
           win.grown = false;
-          win.radius = 0;
+          win.drop = 0;
           win.progress = 0;
+          image.source = "";
+          previous.source = "";
         }
       }
 
@@ -128,11 +174,10 @@ Scope {
 
         NumberAnimation {
           target: win
-          property: "radius"
+          property: "drop"
           from: 0
-          to: Skin.neon ? 0 : win.fullRadius
-          duration: Skin.neon ? 0 : 1400
-          easing.type: Easing.InOutCubic
+          to: Skin.neon ? 0 : 1
+          duration: Skin.neon ? 0 : 1500
         }
         // Neon: the block sweep, then a beat for the last flashes to fade.
         NumberAnimation {
@@ -142,14 +187,6 @@ Scope {
           to: Skin.neon ? 1.1 : 0
           duration: Skin.neon ? 1300 : 0
           easing.type: Easing.Linear
-        }
-        NumberAnimation {
-          target: revealed
-          property: "scale"
-          from: Skin.neon ? 1 : 1.1
-          to: 1
-          duration: 1400
-          easing.type: Easing.InOutCubic
         }
 
         onFinished: {
@@ -178,34 +215,32 @@ Scope {
         onStatusChanged: win.tryStart()
       }
 
-      Item {
-        id: circle
-        anchors.fill: parent
+      Image {
+        id: previous
         visible: false
-        layer.enabled: true
-
-        Rectangle {
-          visible: !Skin.neon
-          anchors.centerIn: parent
-          width: win.radius * 2
-          height: width
-          radius: width / 2
-          color: "white"
-        }
+        asynchronous: true
       }
 
-      MultiEffect {
-        id: revealed
-        visible: !Skin.neon
-        x: image.x
-        y: image.y
-        width: image.width
-        height: image.height
-        source: image
-        maskEnabled: true
-        maskSource: circle
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: Skin.neon ? 0 : 0.25
+      ShaderEffect {
+        anchors.fill: parent
+        visible: !Skin.neon && (grow.running || win.grown)
+
+        property var fresh: image
+        property var old: previous.status === Image.Ready ? previous : image
+        property vector2d size: Qt.vector2d(width, height)
+        property vector4d rect: Qt.vector4d(image.x, image.y, image.width, image.height)
+        property real radius: win.radius
+        property real zoom: win.zoom
+        property real settle: win.startRadius > 0 ? 1 - Math.pow(1 - win.drop, 3) : 1
+        // Nothing at the first frame, so the disc hands over unnoticed.
+        property real force: Math.min(1, win.drop * 6) * (previous.status === Image.Ready ? 1 : 0.6)
+        property real time: win.drop * 1.5
+        property real rim: win.rim
+        property real wave: win.wave
+        property real aspectNew: image.implicitHeight > 0 ? image.implicitWidth / image.implicitHeight : 1.6
+        property real aspectOld: previous.implicitHeight > 0 ? previous.implicitWidth / previous.implicitHeight : 1.6
+        property color accent: win.accent
+        fragmentShader: Qt.resolvedUrl("shaders/liquidreveal.frag.qsb")
       }
 
       // Neon: each block is its own piece of the new image (a mask whose
