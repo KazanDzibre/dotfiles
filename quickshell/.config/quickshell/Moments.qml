@@ -213,6 +213,15 @@ Singleton {
   }
 
   Connections {
+    target: KeyboardLayout
+
+    function onIndexChanged() {
+      if (KeyboardLayout.many)
+        root.toast(Icons.keyboard, KeyboardLayout.current.name, KeyboardLayout.current.code, KeyboardLayout.index > 0);
+    }
+  }
+
+  Connections {
     target: Theme
 
     function onModeChanged() {

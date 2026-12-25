@@ -7930,7 +7930,7 @@ PanelWindow {
     id: home
 
     // Where it is heading, without the hover: what the panels line up with.
-    readonly property real calmWidth: 26 + homeSpaces.implicitWidth + 14 + homeClock.implicitWidth + 14 + homeStatus.implicitWidth
+    readonly property real calmWidth: 26 + homeSpaces.implicitWidth + 14 + homeClock.implicitWidth + 14 + (homeLayout.visible ? homeLayout.width : 0) + homeStatus.implicitWidth
     readonly property real restWidth: Math.round(calmWidth + homeTitle.target + homeDate.target + homeTools.target)
     onCalmWidthChanged: Skin.setHomeWidth(root.screenName(), Math.round(calmWidth))
     Component.onCompleted: Skin.setHomeWidth(root.screenName(), Math.round(calmWidth))
@@ -8104,6 +8104,80 @@ PanelWindow {
         Item {
           width: 14
           height: 1
+        }
+
+        // The keyboard layout, when there's more than one: EN, SR or СР. A
+        // click, or Mod+Space, goes to the next (KeyboardLayout.qml).
+        Item {
+          id: homeLayout
+          visible: KeyboardLayout.many
+          width: layoutChip.width + 10
+          height: parent.height
+
+          Rectangle {
+            id: layoutChip
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(28, layoutCode.implicitWidth + 12)
+            height: 18
+            radius: Theme.corner(9)
+            // Lit while away from the first (default) layout, so typing in
+            // Serbian by mistake is hard to miss.
+            readonly property bool away: KeyboardLayout.index > 0
+            color: away ? root.hot : root.veil(layoutArea.containsMouse ? 0.2 : 0.1)
+
+            Behavior on color {
+              ColorAnimation {
+                duration: 220
+              }
+            }
+            Behavior on width {
+              NumberAnimation {
+                duration: 220
+                easing.type: Easing.OutCubic
+              }
+            }
+
+            Ink {
+              id: layoutCode
+              anchors.centerIn: parent
+              text: KeyboardLayout.current.code
+              font.pixelSize: Theme.smallSize
+              font.bold: true
+              font.letterSpacing: 0.6
+              color: layoutChip.away ? root.hotInk : root.inkDim
+
+              // A small drop into place on every switch.
+              onTextChanged: layoutPop.restart()
+              transform: Translate {
+                id: layoutShift
+              }
+              SequentialAnimation {
+                id: layoutPop
+                PropertyAction {
+                  target: layoutShift
+                  property: "y"
+                  value: -5
+                }
+                NumberAnimation {
+                  target: layoutShift
+                  property: "y"
+                  to: 0
+                  duration: 340
+                  easing.type: Easing.OutBack
+                  easing.overshoot: 2.2
+                }
+              }
+            }
+
+            MouseArea {
+              id: layoutArea
+              anchors.fill: parent
+              anchors.margins: -5
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: KeyboardLayout.next()
+            }
+          }
         }
 
         StatusFace {
