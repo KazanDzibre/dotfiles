@@ -20,7 +20,9 @@ Shape {
 
   property color fill: Skin.island ? Theme.islandBody : Theme.cream
   property real radius: 14
-  property real fillet: 12
+  // With its border on, the Dynamic island runs straight up into the screen
+  // edge, with no joints.
+  property real fillet: Skin.island && Skin.islandBorder ? 0 : 12
   property bool flushLeft: false
   property bool flushRight: false
 

@@ -200,7 +200,7 @@ PanelWindow {
   // Dynamic island: a drop out of the middle of the pill (see the top).
   readonly property bool centred: Skin.island
   // The pill's bottom edge, as DynamicIsland.qml draws it (28px tall).
-  readonly property real homeBottom: Math.round((Theme.barHeight - 28) / 2) + 28
+  readonly property real homeBottom: Theme.pillTop + Theme.pillHeight
 
   // What the shape folds back to. Centred, that is nothing at all, just inside
   // the pill's bottom edge: this window is above the pill, so anything higher

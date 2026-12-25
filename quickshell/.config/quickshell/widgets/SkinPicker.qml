@@ -80,7 +80,7 @@ MorphPanel {
 
           // The line along the top.
           Rectangle {
-            visible: tile.hanging
+            visible: tile.cream
             width: parent.width
             height: 3
             color: tile.ground
@@ -258,6 +258,13 @@ MorphPanel {
     options: [["black", "Black"], ["cream", "Cream"]]
     value: Skin.islandColor
     onPicked: id => Skin.setIslandColor(id)
+  }
+  Choice {
+    visible: Skin.island
+    title: "Border"
+    options: [["on", "On"], ["off", "Off"]]
+    value: Skin.islandBorder ? "on" : "off"
+    onPicked: id => Skin.setIslandBorder(id === "on")
   }
 
   component Choice: Row {

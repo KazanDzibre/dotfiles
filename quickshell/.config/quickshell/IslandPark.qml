@@ -195,7 +195,7 @@ Singleton {
     const mw = m ? m.width / (m.scale || 1) : 1280;
     return {
       x: Math.round(mx + (mw - w) / 2),
-      y: Math.round((Theme.barHeight - 26) / 2) + root.frame
+      y: Theme.pillTop + 1 + root.frame
     };
   }
 
@@ -285,7 +285,7 @@ Singleton {
     const s = spot(root.pourW);
     return {
       x: s.x,
-      y: Math.round(Theme.barHeight / 2 - root.pourH / 2)
+      y: Math.round(Theme.pillTop + Theme.pillHeight / 2 - root.pourH / 2)
     };
   }
 

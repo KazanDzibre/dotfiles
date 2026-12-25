@@ -229,7 +229,9 @@ Singleton {
   readonly property color creamInk: "#2a231a"
   // A whole number of pixels at the laptop's 1.2 scale when frosted, where the
   // line and what hangs from it meet edge to edge instead of overlapping.
-  readonly property int creamLine: Skin.frosted ? 5 : 4
+  // The Dynamic island has it only with its border off: with the border on, the
+  // pill hangs from the screen edge itself.
+  readonly property int creamLine: Skin.island && Skin.islandBorder ? 0 : Skin.frosted ? 5 : 4
   // Frosted: how much of the cream is left, on the bar and (more, for reading)
   // on panels and cards. Above 0.5, where the island's blur starts. The inks
   // and accent below are deeper too, as a dark wallpaper greys the cream.
@@ -242,6 +244,11 @@ Singleton {
   readonly property color islandBody: Skin.creamy ? cream : "#050403"
   // How far under the screen's top edge a drop hangs once it has pinched off.
   readonly property int dropTop: 39
+  // The centre island: how tall it is at rest, and where its top edge sits.
+  // In the Dynamic island skin it is centred in what shows of the tab, which
+  // runs from the screen edge to its border (2px, TabRim); elsewhere in the bar.
+  readonly property int pillHeight: 28
+  readonly property int pillTop: Math.round(((Skin.island ? creamTab - (Skin.islandBorder ? 2 : 0) : barHeight) - pillHeight) / 2)
 
   // ----------------------------------------------------------- the four roots
   readonly property color base: Skin.creamy ? cream : Skin.island ? islandBody : Skin.neon ? neonInk : Skin.mist ? mistDeep : isLight ? Qt.hsla(fgHue, Math.min(0.30, walFg.hslSaturation), 0.955, 1.0) : walBg
