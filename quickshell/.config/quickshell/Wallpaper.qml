@@ -451,11 +451,52 @@ Singleton {
     root.pickerToggleRequested(Hyprland.focusedMonitor?.name ?? "");
   }
 
+  // Which picker opens: the colour wheel (WallpaperPicker.qml) or the older
+  // deck of cards (WallpaperDeck.qml). Switched from a button in either one,
+  // and remembered like the skin.
+  readonly property var pickerStyles: ["wheel", "deck"]
+  property string pickerStyle: "wheel"
+
+  function setPickerStyle(id) {
+    if (root.pickerStyles.indexOf(id) < 0 || id === root.pickerStyle)
+      return;
+    root.pickerStyle = id;
+    pickerStyleFile.setText(id);
+  }
+
+  // Set while one picker turns into the other; another switch waits for it.
+  property bool pickerMorphing: false
+
+  function cyclePickerStyle() {
+    if (root.pickerMorphing)
+      return;
+    const i = root.pickerStyles.indexOf(root.pickerStyle);
+    root.setPickerStyle(root.pickerStyles[(i + 1) % root.pickerStyles.length]);
+  }
+
+  FileView {
+    id: pickerStyleFile
+    path: Quickshell.cachePath("wallpaper-picker-style")
+
+    onLoaded: {
+      const saved = text().trim();
+      if (root.pickerStyles.indexOf(saved) >= 0)
+        root.pickerStyle = saved;
+    }
+    onLoadFailed: Qt.callLater(() => pickerStyleFile.setText(root.pickerStyle))
+  }
+
   IpcHandler {
     target: "wallpaper"
 
     function picker(): void {
       root.togglePicker();
+    }
+
+    // The picker's look: `style wheel`, `style deck`, or `style next`.
+    function style(id: string): string {
+      id === "next" ? root.cyclePickerStyle() : root.setPickerStyle(id);
+      return root.pickerStyle;
     }
 
     // Sets a wallpaper by path, with the same reveal as picking it.

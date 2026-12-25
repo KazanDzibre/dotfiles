@@ -10,6 +10,8 @@
 // - click, or press Enter, to apply: the slices spin off outward and the disc
 //   becomes the new wallpaper (WallpaperReveal.qml takes over from it)
 // - N moves the picked one in or out of the Neon skin's set
+// - Tab, or the button in the top-right corner, switches to the deck
+//   (WallpaperDeck.qml), the picker from before the wheel
 // - Esc or a click outside the ring closes
 //
 // Movement is one number: `focus`, the place on the ring that is open right
@@ -105,12 +107,20 @@ PanelWindow {
   }
 
   function open() {
+    root.openAt("", false);
+  }
+
+  // Opens on `path` (the wallpaper on the desktop if empty). `settled` skips
+  // the fan-in, for when the deck's pictures have just flown into place
+  // (PickerMorph.qml).
+  function openAt(path, settled) {
     if (root.launching)
       return;
     root.primed = true;
     Wallpaper.rescan();
-    if (root.ring.some(e => e.path === Wallpaper.currentSource))
-      root.selectedPath = Wallpaper.currentSource;
+    const want = path || Wallpaper.currentSource;
+    if (root.ring.some(e => e.path === want))
+      root.selectedPath = want;
     else if (root.selected < 0 && root.count > 0)
       root.selectedPath = root.ring[0].path;
     root.focusAt = Math.max(0, root.selected);
@@ -124,6 +134,101 @@ PanelWindow {
     root.discPresence = 1;
     root.opened = true;
     enter.restart();
+    if (settled) {
+      enter.stop();
+      root.entry = 1;
+    }
+  }
+
+  // ------------------------------------------------------------------ morph
+  // Switching to the deck: the pictures fly from here to there, drawn by
+  // PickerMorph.qml while this hides its own drawing.
+  property bool morphing: false
+
+  function morphTo(from, to, arrive) {
+    root.morphing = true;
+    morph.start(from, to, arrive, () => root.vanish());
+  }
+
+  // Gone at once, with no fade: the morph has already faded over it.
+  function vanish() {
+    enter.stop();
+    leave.stop();
+    root.opened = false;
+    root.presence = 0;
+    root.discPresence = 0;
+    root.entry = 0;
+    root.morphing = false;
+  }
+
+  // Where every picture sits with `path` picked and settled, in screen
+  // coordinates, for PickerMorph.qml. The same sums as layOut(), from the
+  // screen rather than the window, so it works while this is closed.
+  function tilesFor(path) {
+    const W = root.screen ? root.screen.width : root.width;
+    const H = root.screen ? root.screen.height : root.height;
+    const u = Math.min(W / 1440, H / 900);
+    const n = root.count, f = Math.max(0, root.ring.findIndex(e => e.path === path));
+    const extra = [], up = [];
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+      let d = Math.abs(k - f);
+      d = Math.min(d, n - d);
+      extra.push(root.along(root.widen, d));
+      up.push(root.along(root.raise, d) * u);
+      sum += extra[k];
+    }
+    const share = Math.max(0, 360 - sum) / n;
+    const mids = [], halves = [];
+    let at = 0;
+    for (let k = 0; k < n; k++) {
+      const w = extra[k] + share;
+      mids.push(at + w / 2);
+      halves.push(w / 2);
+      at += w;
+    }
+    const turn = (f + 0.5) / n * 360 - mids[f];
+    const inner = 268 * u, disc = 253 * u;
+    const tiles = [];
+    for (let k = 0; k < n; k++) {
+      const outer = 412 * u + up[k], r = (inner + outer) / 2;
+      const mid = mids[k] + turn, a = mid * Math.PI / 180;
+      const w = Math.max(2, 2 * r * Math.sin(halves[k] * Math.PI / 180) - 2 * u), h = outer - inner;
+      let d = Math.abs(k - f);
+      d = Math.min(d, n - d);
+      tiles.push({
+        path: root.ring[k].path,
+        accent: root.ring[k].accent,
+        x: W / 2 + r * Math.sin(a),
+        y: H / 2 - r * Math.cos(a),
+        w: w,
+        h: h,
+        rot: mid,
+        skew: 0,
+        scale: 1,
+        op: 1,
+        z: k === f ? 3 : 2,
+        round: Math.min(1, 4 * u / (Math.min(w, h) / 2)),
+        dist: d
+      });
+    }
+    return {
+      kind: "wheel",
+      tiles: tiles,
+      disc: {
+        path: path,
+        x: W / 2,
+        y: H / 2,
+        w: disc * 2,
+        h: disc * 2,
+        rot: 0,
+        skew: 0,
+        scale: 1,
+        op: 1,
+        z: 40,
+        round: 1
+      }
+    };
   }
 
   function close() {
@@ -434,8 +539,13 @@ PanelWindow {
     id: stage
     anchors.fill: parent
     focus: true
+    visible: !root.morphing
 
     Keys.onPressed: event => {
+      if (root.morphing) {
+        event.accepted = true;
+        return;
+      }
       switch (event.key) {
       case Qt.Key_Left:
       case Qt.Key_H:
@@ -455,6 +565,9 @@ PanelWindow {
         break;
       case Qt.Key_N:
         Wallpaper.toggleNeon(root.selectedPath);
+        break;
+      case Qt.Key_Tab:
+        Wallpaper.cyclePickerStyle();
         break;
       default:
         return;
@@ -753,6 +866,15 @@ PanelWindow {
       font.letterSpacing: Skin.neon ? 1.5 : 0
     }
 
+    PickerStyleButton {
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.topMargin: Theme.barHeight + 18
+      anchors.rightMargin: 24
+      opacity: root.presence * Math.max(0, root.entry * 2 - 1)
+      enabled: !root.launching
+    }
+
     // Shown only until the first scan lands.
     Text {
       renderType: Theme.textRender
@@ -763,5 +885,10 @@ PanelWindow {
       font.pixelSize: Theme.fontSize
       color: "white"
     }
+  }
+
+  PickerMorph {
+    id: morph
+    anchors.fill: parent
   }
 }

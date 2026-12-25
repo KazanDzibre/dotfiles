@@ -268,12 +268,44 @@ Item {
     screen: root.barScreen
   }
 
+  // The older look, chosen with the button in either picker's corner.
+  WallpaperDeck {
+    id: deckPicker
+    screen: root.barScreen
+  }
+
+  readonly property var activePicker: Wallpaper.pickerStyle === "deck" ? deckPicker : picker
+
   Connections {
     target: Wallpaper
 
     function onPickerToggleRequested(screenName) {
+      // Mid-switch neither picker is quite open; the shortcut waits for it.
+      if (Wallpaper.pickerMorphing)
+        return;
       if (root.barScreen && root.barScreen.name === screenName)
-        picker.toggle();
+        root.activePicker.toggle();
+    }
+
+    // Switching while one is open turns it into the other: the pictures fly
+    // from one layout to the other (PickerMorph.qml), and the other opens,
+    // settled, as they land.
+    function onPickerStyleChanged() {
+      const from = root.activePicker === picker ? deckPicker : picker;
+      const to = root.activePicker;
+      if (!from.opened || from.morphing)
+        return;
+      const path = from.selectedPath;
+      if (!path || from.count === 0) {
+        from.close();
+        to.open();
+        return;
+      }
+      Wallpaper.pickerMorphing = true;
+      from.morphTo(from.tilesFor(path), to.tilesFor(path), () => {
+        to.openAt(path, true);
+        Wallpaper.pickerMorphing = false;
+      });
     }
   }
 
