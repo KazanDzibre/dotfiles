@@ -295,8 +295,11 @@ hl.config({
 
 hl.config({
     input = {
-        kb_layout  = "us",
-        kb_variant = "",
+        -- English first (the default), then Serbian Latin, then Serbian
+        -- Cyrillic (rs with no variant). Mod+Space, or the chip in the island,
+        -- cycles them.
+        kb_layout  = "us,rs,rs",
+        kb_variant = ",latin,",
         kb_model   = "",
         kb_options = "",
         kb_rules   = "",
@@ -439,6 +442,8 @@ hl.bind(mainMod .. " + SHIFT + P", hl.dsp.global("quickshell:screenshotRegion"))
 hl.bind(mainMod .. " + Tab",       hl.dsp.global("quickshell:overview"))
 -- Numbers on the bar's workspace dots (WorkspaceNumbers.qml); again hides them.
 hl.bind(mainMod .. " + N",         hl.dsp.global("quickshell:workspaceNumbers"))
+-- The next keyboard layout (kb_layout above); the island shows which.
+hl.bind(mainMod .. " + SPACE",     hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
 -- Park the focused window inside the island as a live screen (IslandPark.qml); again sends it back.
 hl.bind(mainMod .. " + I",         hl.dsp.global("quickshell:islandPark"))
 
