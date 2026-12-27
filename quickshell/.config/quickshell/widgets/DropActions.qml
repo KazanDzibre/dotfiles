@@ -10,6 +10,7 @@
 import QtQuick
 import QtQuick.Shapes
 import qs
+import "drops.js" as Draw
 
 Item {
   id: root
@@ -198,10 +199,6 @@ Item {
   }
 
   // ------------------------------------------------------------------ necks
-  function mix(a, b, t) {
-    return a + (b - a) * t;
-  }
-
   // From the pill's straight edge down to each drop: wide at both ends, drawn
   // in at the waist, gone once they have parted. The one the file is over hooks
   // back on.
@@ -217,18 +214,7 @@ Item {
       const waist = Math.max(root.tether, Math.max(0, Math.min(1, d.h)) * 0.55) * 14 * (1 - Math.max(0, Math.min(0.8, gap / 80)));
       if (gap < -4 || waist < 0.8)
         continue;
-      const half = Math.min(22, rad * 0.65);
-      const x0 = d.fromX, x1 = d.cx, xm = (x0 + x1) / 2;
-      const y0 = root.pillBottom - 2, y1 = top + rad * 0.32, ym = (y0 + y1) / 2;
-      const f = v => v.toFixed(1);
-      const q = (x, side, y) => `${f(mix(x, xm, 0.6) + side * waist)} ${f(mix(y, ym, 0.55))}`;
-      // The second half of each side mirrors its control through the waist, so
-      // the curve runs smoothly through it.
-      const m = side => `${f(xm + side * waist)} ${f(ym)}`;
-      const back = (x, side, y) => `${f(2 * (xm + side * waist) - mix(x, xm, 0.6) - side * waist)} ${f(2 * ym - mix(y, ym, 0.55))}`;
-      out += `M ${f(x0 - half)} ${f(y0)} L ${f(x0 + half)} ${f(y0)}`;
-      out += ` Q ${q(x0, 1, y0)} ${m(1)} Q ${back(x0, 1, y0)} ${f(x1 + half)} ${f(y1)}`;
-      out += ` L ${f(x1 - half)} ${f(y1)} Q ${q(x1, -1, y1)} ${m(-1)} Q ${back(x1, -1, y1)} ${f(x0 - half)} ${f(y0)} Z `;
+      out += Draw.neck(d.fromX, root.pillBottom - 2, d.cx, top + rad * 0.32, Math.min(22, rad * 0.65), waist);
     }
     return out;
   }
@@ -259,12 +245,12 @@ Item {
 
       readonly property bool eating: index === root.pick && !root.open
       readonly property real homeX: Math.max(root.pillX - root.pillWidth / 2 + 32, Math.min(root.pillX + root.pillWidth / 2 - 32, root.spotX(index)))
-      readonly property real fromX: root.mix(homeX, root.pillX, c)
-      readonly property real toX: root.mix(root.spotX(index), root.width / 2, c)
-      readonly property real toY: root.mix(root.spotY(index), root.waitTop + root.r, c)
+      readonly property real fromX: Draw.mix(homeX, root.pillX, c)
+      readonly property real toX: Draw.mix(root.spotX(index), root.width / 2, c)
+      readonly property real toY: Draw.mix(root.spotY(index), root.waitTop + root.r, c)
       readonly property real pull: root.open ? Math.max(0, h) * 0.2 : 0
-      readonly property real cx: root.mix(fromX, toX, k) + (root.px - toX) * pull
-      readonly property real cy: root.mix(root.pillBottom - 14, toY, k) + (root.py - toY) * pull
+      readonly property real cx: Draw.mix(fromX, toX, k) + (root.px - toX) * pull
+      readonly property real cy: Draw.mix(root.pillBottom - 14, toY, k) + (root.py - toY) * pull
       readonly property real radiusNow: root.r * (0.25 + 0.75 * Math.max(0, k)) * (1 + 0.18 * h)
 
       x: cx - root.r
@@ -397,8 +383,8 @@ Item {
     width: 48
     height: 48
     radius: Theme.corner(9)
-    x: root.mix(fromX, root.pick >= 0 ? root.spotX(root.pick) : fromX, go) - width / 2
-    y: root.mix(fromY, root.pick >= 0 ? root.spotY(root.pick) : fromY, go) - height / 2
+    x: Draw.mix(fromX, root.pick >= 0 ? root.spotX(root.pick) : fromX, go) - width / 2
+    y: Draw.mix(fromY, root.pick >= 0 ? root.spotY(root.pick) : fromY, go) - height / 2
     scale: 1 - go
     visible: busy
     color: "transparent"

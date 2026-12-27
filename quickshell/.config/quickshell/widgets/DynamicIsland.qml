@@ -76,6 +76,14 @@ PanelWindow {
       width: root.dragOver ? Math.round(dropTool.zoneWidth) : 0
       height: root.dragOver ? Math.round(dropTool.zoneHeight) : 0
     }
+
+    // And everywhere the sound drops can be pulled to.
+    Region {
+      x: Math.round((root.width - soundTool.zoneWidth) / 2)
+      y: 0
+      width: soundTool.open ? Math.round(soundTool.zoneWidth) : 0
+      height: soundTool.open ? Math.round(soundTool.zoneHeight) : 0
+    }
   }
 
   // ---------------------------------------------------- dynamic island skin
@@ -589,6 +597,8 @@ PanelWindow {
     // says what the one under the pointer does.
     if (dragOver)
       return dropTool.say !== "" ? "drop" : "clock";
+    if (soundTool.open)
+      return soundTool.say !== "" ? "drop" : "clock";
     if (view === "search")
       return "search";
     if (view === "ask")
@@ -1095,7 +1105,7 @@ PanelWindow {
     case "downloaded":
       return [420, 64];
     case "drop":
-      return [190, compactH];
+      return [Math.max(190, dropSay.implicitWidth + 44), compactH];
     case "fileDone":
       return [350, 88];
     case "shelf":
@@ -4642,10 +4652,11 @@ PanelWindow {
       key: "drop"
 
       Ink {
+        id: dropSay
         anchors.centerIn: parent
         // Held on to, so it doesn't blank while it fades.
         property string held: ""
-        readonly property string live: dropTool.say
+        readonly property string live: dropTool.say || soundTool.say
         onLiveChanged: if (live !== "")
           held = live
         text: held
@@ -8048,6 +8059,36 @@ PanelWindow {
     roomy: root.mode === "drop" || root.mode === "fileDone"
   }
 
+  // ------------------------------------------------------- every app's volume
+  SoundDrops {
+    id: soundTool
+
+    anchors.fill: parent
+    z: -60
+    screenName: root.screenName()
+    pillX: dropTool.pillX
+    pillWidth: dropTool.pillWidth
+    pillBottom: dropTool.pillBottom
+    cardTop: dropTool.cardTop
+    body: dropTool.body
+    ink: root.ink
+    hot: root.hot
+    rim: root.rim
+    onOpenChanged: {
+      if (open) {
+        Moments.dismiss();
+        root.view = "";
+      }
+    }
+  }
+
+  // Tapped open, they go away when you click anywhere else.
+  HyprlandFocusGrab {
+    windows: [root]
+    active: soundTool.open && Mixer.sticky
+    onCleared: Mixer.hide()
+  }
+
   // As big as the window, but only what `mask` lets through ever reaches it:
   // the island itself, and once a file is over that, the drops too.
   DropArea {
@@ -8057,6 +8098,7 @@ PanelWindow {
       if (root.shelfDragging && !root.dragLeft)
         return;
       if (dropTool.enter(drag.urls, drag.x, drag.y)) {
+        Mixer.hide();
         Moments.dismiss();
         root.view = "";
       }
