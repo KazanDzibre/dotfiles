@@ -9,8 +9,8 @@ pragma Singleton
 //   neon   cyberpunk: cut corners, neon glow, Chakra Petch, hazard accents
 //   mist   open air: no pills or borders, text on the wallpaper, panels of fog
 //   cream  paper: a cream line along the top edge that everything hangs from
-//   island Dynamic island: no bar, a line along the top edge and one pill hanging
-//          from it, holding the workspaces, clock and status, and whatever is
+//   island Dynamic island: no bar, one pill hanging from the top edge
+//          holding the workspaces, clock and status, and whatever is
 //          live beside them. Black, or Cream's own cream
 //
 // Cream comes in two finishes, solid or frosted (see-through, blurred behind).
@@ -18,6 +18,7 @@ pragma Singleton
 // From a shell: qs ipc call skin set neon | qs ipc call skin next
 //               qs ipc call skin finish frosted | solid
 //               qs ipc call skin islandColor black | cream
+//               qs ipc call skin islandBorder on | off | toggle
 // The fonts: bootstrap/install-skin-fonts.sh (missing ones fall back to Inter).
 //
 // The choice lives in ~/.cache/skin, outside Quickshell, so the rest of the
@@ -89,6 +90,30 @@ Singleton {
         root.islandColor = saved;
     }
     onLoadFailed: Qt.callLater(() => islandColorFile.setText(root.islandColor))
+  }
+
+  // The Dynamic island's border: the fine line round the pill, with its trails
+  // along the screen's edge (TabRim in DynamicIsland.qml). Off, the pill hangs
+  // from a line along the top of the screen instead, as in Cream.
+  property bool islandBorder: true
+
+  function setIslandBorder(on) {
+    if (on === root.islandBorder)
+      return;
+    root.islandBorder = on;
+    islandBorderFile.setText(on ? "on" : "off");
+  }
+
+  FileView {
+    id: islandBorderFile
+    path: Quickshell.cachePath("island-border")
+
+    onLoaded: {
+      const saved = text().trim();
+      if (saved === "on" || saved === "off")
+        root.islandBorder = saved === "on";
+    }
+    onLoadFailed: Qt.callLater(() => islandBorderFile.setText(root.islandBorder ? "on" : "off"))
   }
 
   // Dynamic island: how wide the pill is at rest on each screen, by name. Set by
@@ -190,6 +215,12 @@ Singleton {
     }
     function islandColor(id: string): void {
       root.setIslandColor(id);
+    }
+    function islandBorder(state: string): void {
+      if (state === "toggle")
+        root.setIslandBorder(!root.islandBorder);
+      else if (state === "on" || state === "off")
+        root.setIslandBorder(state === "on");
     }
     function get(): string {
       return root.skin;

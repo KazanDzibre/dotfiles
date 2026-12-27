@@ -92,8 +92,9 @@ Scope {
       }
 
       // The Cream skin: a line across the whole top edge, and a tab grown out
-      // of it under each group. The island draws its own (DynamicIsland.qml), and
-      // in the Dynamic island skin only the line is left here.
+      // of it under each group. The island draws its own (DynamicIsland.qml). In
+      // the Dynamic island skin there is only the line, and only with the
+      // island's border off.
       // One layer, so the finish's opacity applies to the whole piece.
       Item {
         anchors.fill: parent

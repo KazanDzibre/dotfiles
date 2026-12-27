@@ -31,6 +31,7 @@ Singleton {
 
   readonly property int width: 720
   readonly property int height: 430
+  readonly property int top: 3
   readonly property int radius: 22
 
   // The island is grown into the terminal's rectangle.
@@ -167,8 +168,11 @@ Singleton {
   PanelWindow {
     id: catcher
 
-    screen: Quickshell.screens.find(s => s.name === root.screenName) ?? null
-    visible: root.shown && screen !== null
+    // Kept apart from `screen`, which changes as the window is shown: `visible`
+    // reading that back is a binding loop.
+    readonly property var targetScreen: Quickshell.screens.find(s => s.name === root.screenName) ?? null
+    screen: targetScreen
+    visible: root.shown && targetScreen !== null
     anchors {
       top: true
       bottom: true
@@ -182,7 +186,7 @@ Singleton {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     readonly property real holeX: (width - root.width) / 2
-    readonly property real holeY: Math.round((Theme.barHeight - 28) / 2)
+    readonly property real holeY: root.top
 
     mask: Region {
       x: 0

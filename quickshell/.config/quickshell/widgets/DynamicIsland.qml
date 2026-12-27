@@ -15,8 +15,8 @@
 // the layers cross-fade (old one shrinks away, new one grows in a beat later).
 //
 // In the Dynamic island skin (Skin.island) there is no bar: a pill of its own
-// (`home`, near the end) holds the workspaces, clock and status, hanging from a
-// line along the top edge as in Cream; whatever is live sits beside them on the
+// (`home`, near the end) holds the workspaces, clock and status, hanging from
+// the top edge of the screen; whatever is live sits beside them on the
 // same tab. This island rests behind it, and a card is a drop that pinches off
 // its underside.
 //
@@ -164,7 +164,7 @@ PanelWindow {
   }
   readonly property color hot: Skin.neon ? Theme.neonLive : paper ? Theme.accent : Qt.hsva(Theme.accentHue, Math.min(1.0, Theme.accentRaw.hsvSaturation * 1.15), Math.max(0.8, Theme.accentRaw.hsvValue), 1.0)
   readonly property color good: paper ? Theme.good : "#8ad79a"
-  readonly property int compactH: 28
+  readonly property int compactH: Theme.pillHeight
   // The resting island's width, the same for the clock (every skin) and for
   // music. The widest face, Plain with its text date, fits inside it.
   readonly property int compactW: 150
@@ -1769,7 +1769,7 @@ PanelWindow {
   // aside. Its own count sections (notifications, shelf, notes) are part of it.
   readonly property real targetIslandWidth: size[0] + tailTarget
   // Where the slim island sits, and in the Dynamic island skin always the pill.
-  readonly property int homeY: Math.round((Theme.barHeight - compactH) / 2)
+  readonly property int homeY: Theme.pillTop
 
   // Dynamic island: the tab is centred as a whole, so the pill gives way to what
   // sits either side of it. Not for the shapes that have to be dead centre: the
@@ -2022,11 +2022,85 @@ PanelWindow {
   // of the dots on the right. The slim messages, the quick actions, the terminal
   // and the parked window hang on it too.
   HomeTab {
+    id: homeTab
     readonly property real end: root.bubblesRight + root.dotsNow
     z: -50
     follow: ["term", "park", "quick"].includes(root.mode)
     x: Math.min(pillX, claudeWide.x)
     width: Math.max(pillX + pillWidth, end) - x
+  }
+
+  // A thin accent line that the pill hangs on: in along the screen's top edge out
+  // of nothing, down one side, round the bottom, up the other and out again.
+  // On cream the accent would be a dark smear between paper and wallpaper, so
+  // there the paper itself runs out along the edge, and the accent is a fine
+  // line drawn just inside it, like the border on a card.
+  component TabRim: Shape {
+    id: rim
+    property real r: 14
+    property real thick: Skin.creamy ? 1 : 2
+    property real inset: Skin.creamy ? 3 : 0
+    property real trail: 110
+    readonly property real trailThick: Skin.creamy ? 3 : 2
+    preferredRendererType: Shape.CurveRenderer
+
+    ShapePath {
+      fillColor: Theme.accent
+      strokeWidth: -1
+
+      PathSvg {
+        path: {
+          // One side of the line: the pill's outline, `d` further in.
+          const w = rim.width, h = rim.height;
+          const at = d => {
+            const q = Math.max(0, rim.r - d);
+            return {
+              l: d,
+              r: w - d,
+              b: h - d,
+              q: q,
+              k: q * 0.4477
+            };
+          };
+          const o = at(rim.inset), i = at(rim.inset + rim.thick);
+          return `M ${o.l} 0 L ${o.l} ${o.b - o.q} C ${o.l} ${o.b - o.k} ${o.l + o.k} ${o.b} ${o.l + o.q} ${o.b}` //
+          + ` L ${o.r - o.q} ${o.b} C ${o.r - o.k} ${o.b} ${o.r} ${o.b - o.k} ${o.r} ${o.b - o.q} L ${o.r} 0` //
+          + ` L ${i.r} 0 L ${i.r} ${i.b - i.q} C ${i.r} ${i.b - i.k} ${i.r - i.k} ${i.b} ${i.r - i.q} ${i.b}` //
+          + ` L ${i.l + i.q} ${i.b} C ${i.l + i.k} ${i.b} ${i.l} ${i.b - i.k} ${i.l} ${i.b - i.q} L ${i.l} 0 Z`;
+        }
+      }
+    }
+
+    RimTrail {
+      // A pixel under the pill, so rounding never opens a gap.
+      x: 1 - width
+      width: rim.trail
+      height: rim.trailThick
+      toLeft: true
+    }
+    RimTrail {
+      x: rim.width - 1
+      width: rim.trail
+      height: rim.trailThick
+    }
+  }
+
+  component RimTrail: Rectangle {
+    id: tr
+    property bool toLeft: false
+    readonly property color ink: Skin.creamy ? Theme.islandBody : Theme.accent
+    readonly property color clear: Qt.rgba(ink.r, ink.g, ink.b, 0)
+    gradient: Gradient {
+      orientation: Gradient.Horizontal
+      GradientStop {
+        position: 0
+        color: tr.toLeft ? tr.clear : tr.ink
+      }
+      GradientStop {
+        position: 1
+        color: tr.toLeft ? tr.ink : tr.clear
+      }
+    }
   }
 
   // How far down it hangs, from the screen's edge.
@@ -2048,7 +2122,7 @@ PanelWindow {
     id: shape
 
     x: (root.width - width) / 2 + root.barShift * root.shiftShare
-    y: root.dropped ? Theme.dropTop : root.homeY
+    y: root.dropped ? Theme.dropTop : root.mode === "term" ? IslandTerm.top : root.homeY
     width: root.size[0] + root.tailTarget
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
@@ -7924,6 +7998,24 @@ PanelWindow {
   HomeTab {
     z: 1
     opacity: home.opacity
+  }
+
+  // Along the whole tab, over the pill and the bubbles that sit on it.
+  TabRim {
+    z: 3
+    property real shown: Skin.islandBorder ? 1 : 0
+    visible: homeTab.visible && opacity > 0.01
+    opacity: home.opacity * shown
+    Behavior on shown {
+      NumberAnimation {
+        duration: Theme.motionBase
+      }
+    }
+    // On whole pixels in cream, or the fine line blurs down the sides.
+    x: Skin.creamy ? Math.round(homeTab.x) : homeTab.x
+    width: Skin.creamy ? Math.round(homeTab.width) : homeTab.width
+    height: homeTab.height
+    r: homeTab.r
   }
 
   Item {
