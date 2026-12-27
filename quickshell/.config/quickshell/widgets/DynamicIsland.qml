@@ -68,6 +68,14 @@ PanelWindow {
       width: root.dropped && !root.termAside ? root.targetIslandWidth + 8 : 0
       height: root.dropped && !root.termAside ? root.size[1] + 8 : 0
     }
+
+    // Everywhere the drops are, while a file is held over the island.
+    Region {
+      x: Math.round((root.width - dropTool.zoneWidth) / 2)
+      y: 0
+      width: root.dragOver ? Math.round(dropTool.zoneWidth) : 0
+      height: root.dragOver ? Math.round(dropTool.zoneHeight) : 0
+    }
   }
 
   // ---------------------------------------------------- dynamic island skin
@@ -198,11 +206,13 @@ PanelWindow {
     onTriggered: root.settled = true
   }
 
-  // A file being dragged over the island, and which half it's over when the
-  // phone is here: "shelf" or "phone".
-  property bool dragOver: false
-  property string dropSide: "shelf"
+  // A file held over the island: its drops are out (DropActions.qml).
+  readonly property bool dragOver: dropTool.open
+  // A file on its way out of the island, from the shelf or a finished job. It
+  // brings no drops out until it has left and come back.
   property bool shelfDragging: false
+  property bool dragLeft: false
+  onShelfDraggingChanged: dragLeft = false
 
   // How long the current Claude turn has been going.
   property int claudeElapsed: 0
@@ -575,8 +585,10 @@ PanelWindow {
     // covers its spot, over everything else.
     if (IslandTerm.covering && IslandTerm.screenName === screenName())
       return "term";
+    // Files over the island: every card makes way for the drops, and the pill
+    // says what the one under the pointer does.
     if (dragOver)
-      return "drop";
+      return dropTool.say !== "" ? "drop" : "clock";
     if (view === "search")
       return "search";
     if (view === "ask")
@@ -611,6 +623,8 @@ PanelWindow {
       return "quick";
     if (view === "today" || view === "player")
       return "today";
+    if (dropTool.say !== "")
+      return "drop";
     if (ClaudeCode.waiting)
       return "claudeWaiting";
     // A window parked in the island (IslandPark.qml, SUPER+I): the island is
@@ -817,6 +831,8 @@ PanelWindow {
       keys.push("updates");
     if (Downloads.downloading)
       keys.push("download");
+    if (FileActions.running && FileActions.busyText !== "" && !dropTool.workShown)
+      keys.push("file");
     if (Tones.timing)
       keys.push("timer");
     if (Tones.active)
@@ -1079,7 +1095,9 @@ PanelWindow {
     case "downloaded":
       return [420, 64];
     case "drop":
-      return [Phone.connected ? 400 : 320, 64];
+      return [190, compactH];
+    case "fileDone":
+      return [350, 88];
     case "shelf":
       return [420, 12 + 24 + Math.min(Shelf.count, 5) * 52 + 14];
     case "weather":
@@ -1182,6 +1200,11 @@ PanelWindow {
     return on ? out + "</font>" : out;
   }
 
+  // A path as a URL, whatever is in its name.
+  function fileUrl(path) {
+    return "file://" + path.split("/").map(encodeURIComponent).join("/");
+  }
+
   function screenName() {
     return root.screen ? root.screen.name : "";
   }
@@ -1214,6 +1237,10 @@ PanelWindow {
       return;
     case "downloaded":
       Shelf.open(root.moment.path);
+      Moments.dismiss();
+      return;
+    case "fileDone":
+      Shelf.open(root.moment.paths[0]);
       Moments.dismiss();
       return;
     case "shot":
@@ -4614,83 +4641,110 @@ PanelWindow {
     Layer {
       key: "drop"
 
-      Row {
-        visible: !Phone.connected
+      Ink {
         anchors.centerIn: parent
-        spacing: 12
+        // Held on to, so it doesn't blank while it fades.
+        property string held: ""
+        readonly property string live: dropTool.say
+        onLiveChanged: if (live !== "")
+          held = live
+        text: held
+        font.bold: true
+      }
+    }
 
-        Ink {
-          font.family: Theme.iconFamily
-          anchors.verticalCenter: parent.verticalCenter
-          text: Icons.shelf
-          font.pixelSize: 22
-          color: root.hot
-        }
-        Ink {
-          anchors.verticalCenter: parent.verticalCenter
-          text: "Drop to keep it on the shelf"
-          font.bold: true
+    // ------------------------------------------------- what a drop has made
+    Layer {
+      id: madeLayer
+      key: "fileDone"
+
+      property var m: null
+      readonly property var live: root.moment && root.moment.kind === "fileDone" ? root.moment : null
+      onLiveChanged: if (live)
+        m = live
+
+      // The card waits while the pointer is on it.
+      HoverHandler {
+        onHoveredChanged: {
+          if (!root.shelfDragging)
+            Moments.hold(hovered);
         }
       }
 
-      // With the phone here: left half keeps it, right half sends it.
-      Row {
-        visible: Phone.connected
+      // Drag it out onto anything that takes files.
+      Item {
+        id: madeToken
+        width: 1
+        height: 1
+        Drag.active: madeArea.drag.active
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction
+        Drag.imageSource: madeLayer.m && madeLayer.m.thumb ? root.fileUrl(madeLayer.m.thumb) : ""
+        Drag.imageSourceSize: Qt.size(72, 72)
+        Drag.mimeData: ({
+            "text/uri-list": (madeLayer.m ? madeLayer.m.paths : []).map(p => root.fileUrl(p) + "\r\n").join("")
+          })
+      }
+
+      MouseArea {
+        id: madeArea
         anchors.fill: parent
-        anchors.margins: 8
-        spacing: 8
+        cursorShape: Qt.PointingHandCursor
+        drag.target: madeToken
+        onClicked: root.tap(Qt.LeftButton)
+        drag.onActiveChanged: {
+          root.shelfDragging = drag.active;
+          Moments.hold(drag.active);
+        }
+      }
 
-        Repeater {
-          model: [
-            {
-              side: "shelf",
-              glyph: Icons.shelf,
-              label: "Keep on the shelf"
-            },
-            {
-              side: "phone",
-              glyph: Icons.phone,
-              label: "Send to " + Phone.name
-            }
-          ]
+      ClippingRectangle {
+        id: madeThumb
+        x: 14
+        anchors.verticalCenter: parent.verticalCenter
+        width: 60
+        height: 60
+        radius: Theme.corner(13)
+        color: root.veil(0.1)
 
-          delegate: Rectangle {
-            required property var modelData
-            readonly property bool picked: root.dropSide === modelData.side
+        Image {
+          id: madeImage
+          anchors.fill: parent
+          source: madeLayer.m && madeLayer.m.thumb ? root.fileUrl(madeLayer.m.thumb) : ""
+          fillMode: Image.PreserveAspectCrop
+          asynchronous: true
+          sourceSize.width: 180
+        }
+        Ink {
+          anchors.centerIn: parent
+          visible: madeImage.status !== Image.Ready
+          font.family: Theme.iconFamily
+          font.pixelSize: 28
+          text: madeLayer.m && /\.zip$/.test(madeLayer.m.paths[0]) ? Icons.zip : Icons.file
+          color: root.hot
+        }
+      }
 
-            width: (parent.width - 8) / 2
-            height: parent.height
-            radius: Theme.corner(20)
-            color: picked ? root.veil(0.14) : root.veil(0.04)
-            border.width: picked ? 1.5 : 0
-            border.color: root.hot
+      Column {
+        anchors.left: madeThumb.right
+        anchors.leftMargin: 14
+        anchors.right: parent.right
+        anchors.rightMargin: 18
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 4
 
-            Behavior on color {
-              ColorAnimation {
-                duration: 140
-              }
-            }
-
-            Row {
-              anchors.centerIn: parent
-              spacing: 9
-
-              Ink {
-                font.family: Theme.iconFamily
-                anchors.verticalCenter: parent.verticalCenter
-                text: modelData.glyph
-                font.pixelSize: 20
-                color: root.hot
-              }
-              Ink {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 120)
-                text: modelData.label
-                font.bold: true
-                textFormat: Text.PlainText
-              }
-            }
-          }
+        Ink {
+          width: parent.width
+          text: madeLayer.m ? madeLayer.m.name : ""
+          textFormat: Text.PlainText
+          elide: Text.ElideMiddle
+          font.bold: true
+          font.pixelSize: Theme.fontSize + 1
+        }
+        Ink {
+          width: parent.width
+          text: madeLayer.m ? madeLayer.m.note : ""
+          color: root.inkDim
         }
       }
     }
@@ -5923,25 +5977,6 @@ PanelWindow {
             color: root.hotInk
           }
         }
-      }
-    }
-
-    // Files dragged over the island land on the shelf.
-    DropArea {
-      anchors.fill: parent
-      keys: ["text/uri-list"]
-      onEntered: root.dragOver = true
-      onExited: root.dragOver = false
-      onPositionChanged: drag => root.dropSide = Phone.connected && drag.x > width / 2 ? "phone" : "shelf"
-      onDropped: drop => {
-        root.dragOver = false;
-        if (!drop.hasUrls)
-          return;
-        if (root.dropSide === "phone")
-          Phone.send(Array.from(drop.urls).map(u => decodeURIComponent(String(u).replace(/^file:\/\//, ""))));
-        else
-          Shelf.addUrls(drop.urls);
-        drop.accept(Qt.CopyAction);
       }
     }
 
@@ -7768,6 +7803,21 @@ PanelWindow {
       }
     }
 
+    // A long job from a drop, once it has let go of the island.
+    Bubble {
+      key: "file"
+      label: FileActions.job ? FileActions.job.name : ""
+      detail: FileActions.busyText + (FileActions.queue.length > 0 ? " · " + FileActions.queue.length + " more" : "") + " · click to stop"
+      onActivated: FileActions.cancel()
+
+      Ring {
+        anchors.centerIn: parent
+        width: 18
+        height: 18
+        progress: 1 - FileActions.progress
+      }
+    }
+
     Bubble {
       id: timerBubble
       key: "timer"
@@ -7946,7 +7996,7 @@ PanelWindow {
   }
 
   // Nearest the pill first: each drop comes out from under the one before it.
-  readonly property var dropOrder: ["claudeWide", "music", "claude", "thinking", "updates", "download", "timer", "tone", "stopwatch", "drive", "phone", "meeting", "record", "notes", "shelf"]
+  readonly property var dropOrder: ["claudeWide", "music", "claude", "thinking", "updates", "download", "file", "timer", "tone", "stopwatch", "drive", "phone", "meeting", "record", "notes", "shelf"]
 
   // Claude working: the one drop on the left, with room to say what it's doing.
   Bubble {
@@ -7976,6 +8026,52 @@ PanelWindow {
       text: ClaudeCode.working ? ClaudeCode.working.detail || ClaudeCode.working.project || "Working" : ""
       textFormat: Text.PlainText
       elide: Text.ElideRight
+    }
+  }
+
+  // ------------------------------------------------------- files dropped on it
+  DropActions {
+    id: dropTool
+
+    anchors.fill: parent
+    // Behind the pill they drip from and the tab it hangs on (homeTab).
+    z: -60
+    pillX: Skin.island ? home.x + home.width / 2 : shape.x + shape.width / 2
+    pillWidth: Skin.island ? home.width : shape.width
+    pillBottom: Skin.island ? root.tabHeight : root.homeY + root.compactH
+    cardTop: Skin.island ? Theme.dropTop : root.homeY
+    body: Qt.rgba(root.body.r, root.body.g, root.body.b, 1)
+    ink: root.ink
+    hot: root.hot
+    warm: root.rose
+    rim: root.rim
+    roomy: root.mode === "drop" || root.mode === "fileDone"
+  }
+
+  // As big as the window, but only what `mask` lets through ever reaches it:
+  // the island itself, and once a file is over that, the drops too.
+  DropArea {
+    anchors.fill: parent
+    keys: ["text/uri-list"]
+    onEntered: drag => {
+      if (root.shelfDragging && !root.dragLeft)
+        return;
+      if (dropTool.enter(drag.urls, drag.x, drag.y)) {
+        Moments.dismiss();
+        root.view = "";
+      }
+    }
+    onExited: {
+      root.dragLeft = true;
+      dropTool.leave();
+    }
+    onPositionChanged: drag => {
+      if (dropTool.open)
+        dropTool.moveTo(drag.x, drag.y);
+    }
+    onDropped: drop => {
+      if (dropTool.open && dropTool.drop(drop.x, drop.y))
+        drop.accept(Qt.CopyAction);
     }
   }
 
