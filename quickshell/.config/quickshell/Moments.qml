@@ -213,6 +213,15 @@ Singleton {
   }
 
   Connections {
+    target: KeyboardLayout
+
+    function onIndexChanged() {
+      if (KeyboardLayout.many)
+        root.toast(Icons.keyboard, KeyboardLayout.current.name, KeyboardLayout.current.code, KeyboardLayout.index > 0);
+    }
+  }
+
+  Connections {
     target: Theme
 
     function onModeChanged() {
@@ -310,6 +319,26 @@ Singleton {
         path: path
       }, 7000);
       Sounds.play("download");
+    }
+  }
+
+  // ------------------------------------------------- files dropped on the island
+  Connections {
+    target: FileActions
+
+    function onFinished(result) {
+      root.show(Object.assign({
+        kind: "fileDone"
+      }, result), 9000);
+      Sounds.play("download");
+    }
+
+    function onTrashed(what) {
+      root.toast(Icons.trash, what.length > 24 ? what.substring(0, 23) + "…" : what, "IN TRASH", true, 2200);
+    }
+
+    function onFailed(what, why) {
+      root.toast(Icons.stop, why, what.toUpperCase(), false, 4200);
     }
   }
 

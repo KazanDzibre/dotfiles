@@ -295,8 +295,11 @@ hl.config({
 
 hl.config({
     input = {
-        kb_layout  = "us",
-        kb_variant = "",
+        -- English first (the default), then Serbian Latin, then Serbian
+        -- Cyrillic (rs with no variant). Mod+Space, or the chip in the island,
+        -- cycles them.
+        kb_layout  = "us,rs,rs",
+        kb_variant = ",latin,",
         kb_model   = "",
         kb_options = "",
         kb_rules   = "",
@@ -439,6 +442,16 @@ hl.bind(mainMod .. " + SHIFT + P", hl.dsp.global("quickshell:screenshotRegion"))
 hl.bind(mainMod .. " + Tab",       hl.dsp.global("quickshell:overview"))
 -- Numbers on the bar's workspace dots (WorkspaceNumbers.qml); again hides them.
 hl.bind(mainMod .. " + N",         hl.dsp.global("quickshell:workspaceNumbers"))
+-- The next keyboard layout (kb_layout above); the island shows which.
+hl.bind(mainMod .. " + SPACE",     hl.dsp.exec_cmd("hyprctl switchxkblayout all next"))
+-- Every app's volume as drops of the island (Mixer.qml): hold it, or tap it to
+-- keep them out. While it is held the shell switches to the `sound` submap, which
+-- has none of the shortcuts above, so Mod + left mouse reaches the drops.
+hl.bind(mainMod .. " + A",         hl.dsp.global("quickshell:soundDrops"))
+hl.define_submap("sound", function()
+    hl.bind("escape",              hl.dsp.submap("reset"))
+    hl.bind(mainMod .. " + escape", hl.dsp.submap("reset"))
+end)
 -- Park the focused window inside the island as a live screen (IslandPark.qml); again sends it back.
 hl.bind(mainMod .. " + I",         hl.dsp.global("quickshell:islandPark"))
 

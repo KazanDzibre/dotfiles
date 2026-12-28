@@ -94,3 +94,19 @@ workspace previews. Worth a check.
 
 When done, tell the user what works, what you changed and what you couldn't
 check. Update this file if something in it turned out wrong.
+
+## Dropping files on the island
+
+Dragging a file onto the island brings out drops (Shelf, Phone, Shrink, JPG or
+GIF, Zip, Trash): `FileActions.qml`, `widgets/DropActions.qml` and
+`scripts/file_action.py`. The script needs `ffmpeg`/`ffprobe` and ImageMagick
+(`magick`, or the older `convert`). Check they are there; ask before installing.
+Not tried on Ubuntu yet.
+
+## Sound drops
+
+Mod+A (hold, or tap): every app making sound as a drop of the island
+(`Mixer.qml`, `widgets/SoundDrops.qml`). `hyprland.conf` has the key and the
+`sound` submap it needs, written but not tried on Ubuntu: check
+`hyprctl configerrors`, and that Mod shortcuts work again after letting go.
+Moving an app to another output needs `pactl` (pulseaudio-utils).
