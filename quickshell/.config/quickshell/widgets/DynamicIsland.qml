@@ -2032,17 +2032,30 @@ PanelWindow {
 
   // A thin accent line that the pill hangs on: in along the screen's top edge out
   // of nothing, down one side, round the bottom, up the other and out again.
-  // On cream the accent would be a dark smear between paper and wallpaper, so
-  // there the paper itself runs out along the edge, and the accent is a fine
-  // line drawn just inside it, like the border on a card.
+  // Black only; cream has PaperRim.
   component TabRim: Shape {
     id: rim
     property real r: 14
-    property real thick: Skin.creamy ? 1 : 2
-    property real inset: Skin.creamy ? 3 : 0
+    property real thick: 2
     property real trail: 110
-    readonly property real trailThick: Skin.creamy ? 3 : 2
+    // The rounded joints with the screen's edge, as on cream.
+    readonly property real f: Math.max(0, Math.min(13, height - r - thick))
     preferredRendererType: Shape.CurveRenderer
+
+    // The pill's black, out into the joints. Its edge runs under the middle of
+    // the line, or it shows as a dark fringe outside it.
+    ShapePath {
+      fillColor: Theme.islandBody
+      strokeWidth: -1
+
+      PathSvg {
+        path: {
+          const w = rim.width, y = rim.thick + rim.f, f = rim.f, m = rim.thick / 2, g = (f + m) * 0.5523;
+          const joint = (x, s) => `M ${x + s * 3} 0 L ${x - s * f} 0 L ${x - s * f} ${m} C ${x - s * (f - g)} ${m} ${x + s * m} ${y - g} ${x + s * m} ${y} L ${x + s * 3} ${y} Z`;
+          return joint(0, 1) + " " + joint(w, -1);
+        }
+      }
+    }
 
     ShapePath {
       fillColor: Theme.accent
@@ -2051,44 +2064,48 @@ PanelWindow {
       PathSvg {
         path: {
           // One side of the line: the pill's outline, `d` further in.
-          const w = rim.width, h = rim.height;
+          const w = rim.width, h = rim.height, f = rim.f, y = rim.thick + f;
           const at = d => {
             const q = Math.max(0, rim.r - d);
             return {
               l: d,
               r: w - d,
               b: h - d,
+              t: rim.thick - d,
+              g: (f + d) * 0.5523,
               q: q,
               k: q * 0.4477
             };
           };
-          const o = at(rim.inset), i = at(rim.inset + rim.thick);
-          return `M ${o.l} 0 L ${o.l} ${o.b - o.q} C ${o.l} ${o.b - o.k} ${o.l + o.k} ${o.b} ${o.l + o.q} ${o.b}` //
-          + ` L ${o.r - o.q} ${o.b} C ${o.r - o.k} ${o.b} ${o.r} ${o.b - o.k} ${o.r} ${o.b - o.q} L ${o.r} 0` //
-          + ` L ${i.r} 0 L ${i.r} ${i.b - i.q} C ${i.r} ${i.b - i.k} ${i.r - i.k} ${i.b} ${i.r - i.q} ${i.b}` //
-          + ` L ${i.l + i.q} ${i.b} C ${i.l + i.k} ${i.b} ${i.l} ${i.b - i.k} ${i.l} ${i.b - i.q} L ${i.l} 0 Z`;
+          const o = at(0), i = at(rim.thick);
+          return `M ${-f} ${o.t} C ${-f + o.g} ${o.t} ${o.l} ${y - o.g} ${o.l} ${y} L ${o.l} ${o.b - o.q} C ${o.l} ${o.b - o.k} ${o.l + o.k} ${o.b} ${o.l + o.q} ${o.b}` //
+          + ` L ${o.r - o.q} ${o.b} C ${o.r - o.k} ${o.b} ${o.r} ${o.b - o.k} ${o.r} ${o.b - o.q}` //
+          + ` L ${o.r} ${y} C ${o.r} ${y - o.g} ${w + f - o.g} ${o.t} ${w + f} ${o.t}` //
+          + ` L ${w + f} ${i.t} C ${w + f - i.g} ${i.t} ${i.r} ${y - i.g} ${i.r} ${y} L ${i.r} ${i.b - i.q} C ${i.r} ${i.b - i.k} ${i.r - i.k} ${i.b} ${i.r - i.q} ${i.b}` //
+          + ` L ${i.l + i.q} ${i.b} C ${i.l + i.k} ${i.b} ${i.l} ${i.b - i.k} ${i.l} ${i.b - i.q}` //
+          + ` L ${i.l} ${y} C ${i.l} ${y - i.g} ${-f + i.g} ${i.t} ${-f} ${i.t} Z`;
         }
       }
     }
 
     RimTrail {
-      // A pixel under the pill, so rounding never opens a gap.
-      x: 1 - width
+      // A pixel under the joint, so rounding never opens a gap.
+      x: 1 - rim.f - width
       width: rim.trail
-      height: rim.trailThick
+      height: rim.thick
       toLeft: true
     }
     RimTrail {
-      x: rim.width - 1
+      x: rim.width + rim.f - 1
       width: rim.trail
-      height: rim.trailThick
+      height: rim.thick
     }
   }
 
   component RimTrail: Rectangle {
     id: tr
     property bool toLeft: false
-    readonly property color ink: Skin.creamy ? Theme.islandBody : Theme.accent
+    readonly property color ink: Theme.accent
     readonly property color clear: Qt.rgba(ink.r, ink.g, ink.b, 0)
     gradient: Gradient {
       orientation: Gradient.Horizontal
@@ -2099,6 +2116,112 @@ PanelWindow {
       GradientStop {
         position: 1
         color: tr.toLeft ? tr.ink : tr.clear
+      }
+    }
+  }
+
+  // The same on cream, where a hard accent line reads as a second box. The paper
+  // itself sweeps out along the screen's edge, tapering to nothing, and flows
+  // down into the pill's sides; the accent is a hairline just inside the
+  // paper's edge (on the edge it smears into the wallpaper), full along the
+  // bottom and melting away up the sides.
+  component PaperRim: Shape {
+    id: paperRim
+    property real r: 14
+    property real thick: 1
+    property real inset: 2
+    property real trail: 150
+    readonly property color clear: Qt.rgba(Theme.islandBody.r, Theme.islandBody.g, Theme.islandBody.b, 0)
+    // Where along the whole width the tips have faded in.
+    readonly property real tip: trail * 0.55 / (width + trail * 2)
+    // How thick the paper is where the sweep turns down, and that turn's radius.
+    readonly property real lip: Math.min(2.5, height / 8)
+    readonly property real f: Math.max(0, Math.min(13, height - r - lip))
+    preferredRendererType: Shape.CurveRenderer
+
+    // The two sweeps, a pixel under the pill so rounding never opens a gap.
+    ShapePath {
+      strokeWidth: -1
+      fillGradient: LinearGradient {
+        x1: -paperRim.trail
+        y1: 0
+        x2: paperRim.width + paperRim.trail
+        y2: 0
+        GradientStop {
+          position: 0
+          color: paperRim.clear
+        }
+        GradientStop {
+          position: paperRim.tip
+          color: Theme.islandBody
+        }
+        GradientStop {
+          position: 1 - paperRim.tip
+          color: Theme.islandBody
+        }
+        GradientStop {
+          position: 1
+          color: paperRim.clear
+        }
+      }
+
+      PathSvg {
+        path: {
+          const w = paperRim.width, t = paperRim.trail, l = paperRim.lip, f = paperRim.f, k = f * 0.4477;
+          const side = (x, s) => `M ${x + s} 0 L ${x - s * t} 0 C ${x - s * t * 0.6} 0 ${x - s * (f + t * 0.25)} ${l} ${x - s * f} ${l}` //
+          + ` C ${x - s * k} ${l} ${x} ${l + k} ${x} ${l + f} L ${x + s} ${l + f} Z`;
+          return side(0, 1) + " " + side(w, -1);
+        }
+      }
+    }
+
+    ShapePath {
+      strokeWidth: -1
+      fillGradient: LinearGradient {
+        x1: 0
+        y1: paperRim.lip
+        x2: 0
+        y2: Math.max(paperRim.lip + 1, paperRim.height - paperRim.inset - paperRim.thick)
+        GradientStop {
+          position: 0
+          color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0)
+        }
+        GradientStop {
+          position: 0.55
+          color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+        }
+        GradientStop {
+          position: 1
+          color: Theme.accent
+        }
+      }
+
+      PathSvg {
+        path: {
+          const w = paperRim.width, h = paperRim.height, l = paperRim.lip, f = paperRim.f;
+          // The paper's edge, `d` further in: down the left, and back up the right.
+          const at = d => {
+            const q = Math.max(0, paperRim.r - d), g = f + d;
+            return {
+              a: d,
+              z: w - d,
+              t: l - d,
+              b: h - d,
+              q: q,
+              k: q * 0.4477,
+              g: g * 0.5523
+            };
+          };
+          const o = at(paperRim.inset), i = at(paperRim.inset + paperRim.thick), y = l + f;
+          return `M ${-f} ${o.t} C ${-f + o.g} ${o.t} ${o.a} ${y - o.g} ${o.a} ${y}` //
+          + ` L ${o.a} ${o.b - o.q} C ${o.a} ${o.b - o.k} ${o.a + o.k} ${o.b} ${o.a + o.q} ${o.b}` //
+          + ` L ${o.z - o.q} ${o.b} C ${o.z - o.k} ${o.b} ${o.z} ${o.b - o.k} ${o.z} ${o.b - o.q}` //
+          + ` L ${o.z} ${y} C ${o.z} ${y - o.g} ${w + f - o.g} ${o.t} ${w + f} ${o.t}` //
+          + ` L ${w + f} ${i.t} C ${w + f - i.g} ${i.t} ${i.z} ${y - i.g} ${i.z} ${y}` //
+          + ` L ${i.z} ${i.b - i.q} C ${i.z} ${i.b - i.k} ${i.z - i.k} ${i.b} ${i.z - i.q} ${i.b}` //
+          + ` L ${i.a + i.q} ${i.b} C ${i.a + i.k} ${i.b} ${i.a} ${i.b - i.k} ${i.a} ${i.b - i.q}` //
+          + ` L ${i.a} ${y} C ${i.a} ${y - i.g} ${-f + i.g} ${i.t} ${-f} ${i.t} Z`;
+        }
       }
     }
   }
@@ -8004,18 +8127,54 @@ PanelWindow {
   TabRim {
     z: 3
     property real shown: Skin.islandBorder ? 1 : 0
-    visible: homeTab.visible && opacity > 0.01
+    visible: !Skin.creamy && homeTab.visible && opacity > 0.01
     opacity: home.opacity * shown
     Behavior on shown {
       NumberAnimation {
         duration: Theme.motionBase
       }
     }
-    // On whole pixels in cream, or the fine line blurs down the sides.
-    x: Skin.creamy ? Math.round(homeTab.x) : homeTab.x
-    width: Skin.creamy ? Math.round(homeTab.width) : homeTab.width
+    x: homeTab.x
+    width: homeTab.width
     height: homeTab.height
     r: homeTab.r
+  }
+  PaperRim {
+    id: paperEdge
+    z: 3
+    property real shown: Skin.islandBorder ? 1 : 0
+    visible: Skin.creamy && homeTab.visible && opacity > 0.01
+    opacity: home.opacity * shown
+    Behavior on shown {
+      NumberAnimation {
+        duration: Theme.motionBase
+      }
+    }
+    // On whole pixels, or the fine line blurs down the sides.
+    x: Math.round(homeTab.x)
+    width: Math.round(homeTab.width)
+    height: homeTab.height
+    r: homeTab.r
+  }
+  // Its shadow: ever wider, fainter shapes behind the tab, which follow every
+  // resize for free. They start above the screen, so only the pill casts one.
+  Repeater {
+    model: [[1, 0.09], [2, 0.07], [3.5, 0.05], [5, 0.035], [7, 0.02], [9, 0.012]]
+
+    delegate: Rectangle {
+      required property var modelData
+      readonly property real d: modelData[0]
+      z: -51
+      visible: paperEdge.visible
+      opacity: paperEdge.opacity
+      x: homeTab.x - d
+      y: -20
+      width: homeTab.width + d * 2
+      height: homeTab.height + 20 + d + 1
+      bottomLeftRadius: homeTab.r + d
+      bottomRightRadius: homeTab.r + d
+      color: Qt.rgba(Theme.creamInk.r, Theme.creamInk.g, Theme.creamInk.b, modelData[1])
+    }
   }
 
   Item {
