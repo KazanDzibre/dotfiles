@@ -584,9 +584,8 @@ Singleton {
   }
 
   // Enter on a GIF: download it and copy it as a file, so pasting into a chat
-  // sends the animation itself instead of a link. Teams refuses a pasted GIF,
-  // so it also goes on the island's Shelf, to drag in from there. Kept (the
-  // last 20) in Pictures/GIFs, as the paste reads the file only when it happens:
+  // sends the animation itself instead of a link. Kept (the last 20) in
+  // Pictures/GIFs, as the paste reads the file only when it happens:
   // not in a hidden folder, which snap apps such as Teams aren't allowed to read.
   function copyGif(item) {
     const name = (item.title || "gif").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).toLowerCase() || "gif";
@@ -606,11 +605,9 @@ Singleton {
     // The script prints where the GIF went, and nothing if it failed.
     stdout: StdioCollector {
       onStreamFinished: {
-        const path = text.trim();
-        if (path.length > 0) {
-          Shelf.addPaths([path]);
+        if (text.trim().length > 0)
           Moments.toast(Icons.copy, gifFetch.title, "GIF COPIED", true, 2200);
-        } else
+        else
           Moments.toast(Icons.copy, "Couldn't download the GIF", "GIF", false, 2500);
       }
     }
