@@ -7,7 +7,7 @@ Usage: gifs.py "cats typing"      search
 Reads the key from QS_GIPHY_API_KEY (a free key from developers.giphy.com;
 set it the same way as QS_AI_API_KEY). Prints one JSON object:
   {"results": [{"title", "thumb", "url"}, ...]}  or  {"error": "..."}
-`url` is the plain media link, which chat apps unfurl into the animation.
+`url` is the plain media link; Spotlight downloads it and copies the file.
 """
 import json
 import os
