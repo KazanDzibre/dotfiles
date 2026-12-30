@@ -40,6 +40,10 @@ Singleton {
   }
 
   function hide() {
+    // The key's release normally leaves the `sound` submap; this covers a lost
+    // release (or `hyprctl dispatch global`, which only presses), so the
+    // shortcuts never stay off once the drops are gone.
+    root.submap("reset");
     root.open = false;
     root.sticky = false;
     root.leaving = false;
