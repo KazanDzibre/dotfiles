@@ -129,122 +129,23 @@ MorphPanel {
     columns: 4
     spacing: 8
 
-    // Left click is the web app, right click the native chat — as the old
-    // bar button did.
-    Launcher {
-      glyph: Icons.ai
-      label: "AI"
-      lit: AiChat.open || AiAssistant.shown
-      onActivated: button => {
-        root.close();
-        if (button === Qt.RightButton) {
-          Dashboard.close();
-          AiChat.toggle();
-          return;
-        }
-        AiChat.close();
-        AiAssistant.toggle();
+    Repeater {
+      model: tools.entries
+
+      delegate: Launcher {
+        required property var modelData
+        glyph: modelData.glyph
+        label: modelData.label
+        lit: modelData.lit ?? false
+        badge: modelData.badge ?? 0
+        onActivated: button => tools.run(modelData.id, button)
       }
-    }
-
-    Launcher {
-      glyph: Icons.dashboard
-      label: "Dashboard"
-      lit: Dashboard.open
-      onActivated: root.request("dashboard")
-    }
-
-    Launcher {
-      glyph: Icons.sineWave
-      label: "Tones"
-      lit: Tones.active || Tones.timing
-      onActivated: root.request("tones")
-    }
-
-    Launcher {
-      glyph: Icons.windows
-      label: "Windows"
-      onActivated: root.request("windows")
-    }
-
-    Launcher {
-      glyph: Icons.crop
-      label: "Screenshot"
-      onActivated: button => {
-        root.close();
-        shotDelay.whole = button === Qt.RightButton;
-        shotDelay.restart();
-      }
-    }
-
-    // Left click records the screen, right click picks a region.
-    Launcher {
-      glyph: Icons.record
-      label: Recorder.recording ? "Stop" : "Record"
-      lit: Recorder.recording
-      onActivated: button => {
-        root.close();
-        recordDelay.region = button === Qt.RightButton;
-        recordDelay.restart();
-      }
-    }
-
-    Launcher {
-      glyph: Sounds.enabled ? Icons.volHigh : Icons.volMute
-      label: "Sounds"
-      lit: Sounds.enabled
-      onActivated: Sounds.toggle()
-    }
-
-    Launcher {
-      glyph: Icons.clipboard
-      label: "Clipboard"
-      onActivated: root.request("clipboard")
-    }
-
-    Launcher {
-      glyph: Icons.updates
-      label: "Updates"
-      badge: Updates.count
-      lit: Updates.installing
-      // Left click installs (progress shows in the island); right click
-      // opens the list of what's pending.
-      onActivated: button => {
-        if (button === Qt.RightButton) {
-          root.request("updates");
-          return;
-        }
-        root.close();
-        Updates.install();
-      }
-    }
-
-    Launcher {
-      glyph: Icons.keyboard
-      label: "Shortcuts"
-      onActivated: root.request("shortcuts")
-    }
-
-    Launcher {
-      visible: Drives.hasDrives
-      glyph: Icons.usbDrive
-      label: "Drives"
-      onActivated: root.request("drives")
     }
   }
 
-  Timer {
-    id: recordDelay
-    property bool region: false
-    interval: 320
-    onTriggered: Recorder.toggle(region)
-  }
-
-  // Let this card get out of the frame before the capture starts.
-  Timer {
-    id: shotDelay
-    property bool whole: false
-    interval: 320
-    onTriggered: whole ? Screenshot.fullScreen() : Screenshot.region()
+  ToolActions {
+    id: tools
+    onDismiss: root.close()
+    onPanelRequested: name => root.request(name)
   }
 }

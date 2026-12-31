@@ -26,7 +26,14 @@ Item {
 
   // True while any panel is out of the pill (open, or still shrinking back).
   // The bar hides the real pill meanwhile: the panel has become it.
-  readonly property bool panelOut: cc.visible || wifiPopup.visible || bluetoothPopup.visible || volumePopup.visible || brightnessPopup.visible || tonesPopup.visible || windowsPopup.visible || clipboardPopup.visible || sysInfoPopup.visible || updatesPopup.visible || dashboardPopup.visible || drivesPopup.visible || shortcutsPopup.visible || toolsPopup.visible || notificationPopup.visible
+  readonly property bool panelOut: cc.visible || strip.visible || wifiPopup.visible || bluetoothPopup.visible || volumePopup.visible || brightnessPopup.visible || tonesPopup.visible || windowsPopup.visible || clipboardPopup.visible || sysInfoPopup.visible || updatesPopup.visible || dashboardPopup.visible || drivesPopup.visible || shortcutsPopup.visible || toolsPopup.visible || notificationPopup.visible
+
+  // The Dynamic island has a control center of its own.
+  readonly property var center: Skin.island ? strip : cc
+  onCenterChanged: {
+    cc.close();
+    strip.close();
+  }
 
   // The bar takes keyboard focus only while one of these needs typing.
   readonly property bool wantsKeyboard: wifiPopup.wantsKeyboard || clipboardPopup.wantsKeyboard
@@ -41,7 +48,7 @@ Item {
   // From a detail panel back to the control center: it folds into the pill
   // while the control center grows back out.
   function backToCenter(panel) {
-    panel.leave(-1, () => cc.enterFrom(panel.shapeWidth, panel.shapeHeight, -1));
+    panel.leave(-1, () => center.enterFrom(panel.shapeWidth, panel.shapeHeight, -1));
   }
 
   function openPanel(name) {
@@ -62,11 +69,11 @@ Item {
       tools: toolsPopup
     };
     if (name === "center") {
-      cc.toggle();
+      center.toggle();
       return;
     }
     if (name === "wallpaper") {
-      cc.close();
+      center.close();
       picker.open();
       return;
     }
@@ -78,9 +85,10 @@ Item {
         panels[key].close();
     }
     // From the control center: slide across into it, one surface.
-    if (cc.opened) {
+    if (center.opened) {
       const target = panels[name];
-      cc.leave(1, () => target.enterFrom(cc.shapeWidth, cc.shapeHeight, 1));
+      const from = center;
+      from.leave(1, () => target.enterFrom(from.shapeWidth, from.shapeHeight, 1));
       return;
     }
     openDelay.open(panels[name]);
@@ -103,7 +111,7 @@ Item {
   StatusFace {
     id: face
     anchors.centerIn: parent
-    lit: cc.opened || area.containsMouse
+    lit: center.opened || area.containsMouse
   }
 
   MouseArea {
@@ -120,7 +128,7 @@ Item {
           Volume.toggleMute(face.sink);
         return;
       }
-      cc.toggle();
+      center.toggle();
     }
 
     onWheel: wheel => {
@@ -135,6 +143,13 @@ Item {
   // Grows out of this pill. Its width is this item plus the Island's padding.
   ControlCenter {
     id: cc
+    screen: root.barScreen
+    pillWidth: root.pillWidth
+    onPanelRequested: name => root.openPanel(name)
+  }
+
+  ControlStrip {
+    id: strip
     screen: root.barScreen
     pillWidth: root.pillWidth
     onPanelRequested: name => root.openPanel(name)

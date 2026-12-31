@@ -1,6 +1,8 @@
 // ControlCenter.qml — everything that used to be spread across the bar.
 //
-// Grows out of the status pill on the right (MorphPanel.qml). Top to bottom:
+// Grows out of the status pill on the right (MorphPanel.qml), in every skin but
+// the Dynamic island, which has a strip of its own (ControlStrip.qml). Top to
+// bottom:
 //   quick toggles · volume / brightness / warmth · wallpaper · apps & tools ·
 //   battery and the session actions.
 //
@@ -10,29 +12,20 @@
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
-import Quickshell.Io
 import Quickshell.Widgets
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
-import Quickshell.Networking
-import Quickshell.Bluetooth
 import qs
 
 MorphPanel {
   id: root
 
-  // Dynamic island: lying down rather than standing up. The toggles go four to a
-  // row, and the wallpaper sits beside the music and the sliders.
-  readonly property bool wide: Skin.island
-  cardWidth: wide ? 760 : 372
+  cardWidth: 372
   contentSpacing: Skin.mist ? 10 : 14
-
 
   signal panelRequested(string name)
 
   readonly property int inner: cardWidth - 28
-  // The width of one column of the middle part.
-  readonly property int columnWidth: wide ? (inner - contentSpacing) / 2 : inner
 
   // StatusCluster.qml decides how: slide across to a detail panel, or fold
   // away for the wallpaper picker.
@@ -46,38 +39,6 @@ MorphPanel {
 
   PwObjectTracker {
     objects: root.sink ? [root.sink] : []
-  }
-
-  readonly property var wifiDevice: {
-    const devices = Networking.devices ? Array.from(Networking.devices.values) : [];
-    return devices.find(d => d.type === DeviceType.Wifi) ?? null;
-  }
-  readonly property var activeNetwork: {
-    if (!wifiDevice || !wifiDevice.networks)
-      return null;
-    return Array.from(wifiDevice.networks.values).find(n => n.connected) ?? null;
-  }
-
-  readonly property var adapter: Bluetooth.defaultAdapter
-  readonly property var btDevices: Bluetooth.devices ? Array.from(Bluetooth.devices.values).filter(d => d.connected) : []
-  readonly property int btConnected: btDevices.length
-
-  // "Headphones · 80%" for the first connected device, battery if it reports one.
-  readonly property string btSummary: {
-    if (btDevices.length === 0)
-      return "";
-    const d = btDevices[0];
-    const name = d.name || d.deviceName || "Device";
-    const extra = btDevices.length > 1 ? " +" + (btDevices.length - 1) : "";
-    return d.batteryAvailable ? name + " · " + Math.round(d.battery * 100) + "%" + extra : name + extra;
-  }
-
-  // Signal strength, NetworkManager's 0–100 (or 0–1 on some backends).
-  readonly property int wifiSignal: {
-    if (!activeNetwork)
-      return 0;
-    const raw = activeNetwork.signalStrength;
-    return Math.round(raw <= 1.0 ? raw * 100 : raw);
   }
 
   readonly property var battery: UPower.displayDevice
@@ -363,7 +324,7 @@ MorphPanel {
     signal moved(real v)
     signal glyphClicked(int button)
 
-    width: root.columnWidth
+    width: root.inner
     height: 26
 
     Glyph {
@@ -437,31 +398,28 @@ MorphPanel {
 
   Grid {
     id: tilesSection
-    columns: Skin.mist ? 1 : root.wide ? 4 : 2
+    columns: Skin.mist ? 1 : 2
     spacing: Skin.mist ? 0 : 8
     transform: Translate {
       id: tilesShift
     }
 
     Tile {
-      on: Networking.wifiEnabled
-      glyph: !Networking.wifiEnabled ? Icons.wifiOff : root.activeNetwork ? Icons.wifiRamp[4] : Icons.noNetwork
+      on: Links.wifiOn
+      glyph: Links.wifiGlyph
       label: "Wi-Fi"
-      sub: !Networking.wifiEnabled ? "Off" : root.activeNetwork ? root.activeNetwork.name + " · " + root.wifiSignal + "%" : "Not connected"
+      sub: Links.wifiSummary
       detail: "wifi"
-      onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
+      onToggled: Links.toggleWifi()
     }
 
     Tile {
-      on: root.adapter ? root.adapter.enabled : false
-      glyph: !on ? Icons.bluetoothOff : root.btConnected > 0 ? Icons.bluetoothConnected : Icons.bluetooth
+      on: Links.btOn
+      glyph: Links.btGlyph
       label: "Bluetooth"
-      sub: !on ? "Off" : root.btConnected > 0 ? root.btSummary : "On"
+      sub: Links.btSummary
       detail: "bluetooth"
-      onToggled: {
-        if (root.adapter)
-          root.adapter.enabled = !root.adapter.enabled;
-      }
+      onToggled: Links.toggleBluetooth()
     }
 
     Tile {
@@ -503,10 +461,9 @@ MorphPanel {
       onToggled: ClockStyle.next()
     }
 
-    // Not in Mist, which is always dark, Cream, which is always light, or the
-    // Dynamic island, which has a colour of its own.
+    // Not in Mist, which is always dark, or Cream, which is always light.
     Tile {
-      visible: !Skin.mist && !Skin.hanging
+      visible: !Skin.mist && !Skin.cream
       on: !Theme.isLight
       glyph: Theme.isLight ? Icons.sun : Icons.moon
       label: "Dark mode"
@@ -523,26 +480,6 @@ MorphPanel {
       sub: Skin.frosted ? "See-through" : "Solid cream"
       onToggled: Skin.setFinish(Skin.frosted ? "solid" : "frosted")
     }
-
-    // And in the Dynamic island: black or cream.
-    Tile {
-      visible: Skin.island
-      on: Skin.creamy
-      glyph: Icons.palette
-      label: "Cream island"
-      sub: Skin.creamy ? "Cream" : "Black"
-      onToggled: Skin.setIslandColor(Skin.creamy ? "black" : "cream")
-    }
-
-    // Wide, the row of its own further down becomes the last tile.
-    Tile {
-      visible: root.wide
-      glyph: Icons.dashboard
-      label: "Apps & tools"
-      sub: Updates.count > 0 ? Updates.count + " updates" : "Open"
-      detail: "tools"
-      onToggled: root.request("tools")
-    }
   }
 
   // The next few wallpapers in the folder, for the strip under the current one.
@@ -557,377 +494,134 @@ MorphPanel {
     return out;
   }
 
-  // One under the other, or in two columns when wide.
-  Grid {
-    columns: root.wide ? 2 : 1
-    spacing: root.contentSpacing
+  // ------------------------------------------------------------ now playing
+  // Only while a player is around: cover, title, and the three buttons, so
+  // the music is reachable without going to the island.
+  Rectangle {
+    id: mediaSection
+    transform: Translate {
+      id: mediaShift
+    }
+    visible: Media.hasPlayer
+    width: root.inner
+    height: 54
+    radius: Theme.corner(14)
+    color: Theme.raised
 
-    Column {
-      id: leftColumn
-      spacing: root.contentSpacing
+    // The song's own colour (from its cover), fading in and out as songs come
+    // and go. Without one, the wallpaper's accent as before.
+    property color cover: Media.hasCoverTint ? Media.coverTint : Theme.accent
+    // The same colour pushed light (or dark, on a light theme) so it reads on
+    // the card.
+    readonly property color coverInk: Qt.hsla(Math.max(0, cover.hslHue), Math.min(1, cover.hslSaturation), Theme.isLight ? Math.min(0.38, cover.hslLightness) : Math.max(0.68, cover.hslLightness), 1)
 
-      // ------------------------------------------------------------ now playing
-      // Only while a player is around: cover, title, and the three buttons, so
-      // the music is reachable without going to the island.
-      Rectangle {
-        id: mediaSection
-        transform: Translate {
-          id: mediaShift
-        }
-        visible: Media.hasPlayer
-        width: root.columnWidth
-        height: 54
-        radius: Theme.corner(14)
-        color: Theme.raised
+    Behavior on cover {
+      ColorAnimation {
+        duration: Theme.motionAmbient
+      }
+    }
 
-        // The song's own colour (from its cover), fading in and out as songs come
-        // and go. Without one, the wallpaper's accent as before.
-        property color cover: Media.hasCoverTint ? Media.coverTint : Theme.accent
-        // The same colour pushed light (or dark, on a light theme) so it reads on
-        // the card.
-        readonly property color coverInk: Qt.hsla(Math.max(0, cover.hslHue), Math.min(1, cover.hslSaturation), Theme.isLight ? Math.min(0.38, cover.hslLightness) : Math.max(0.68, cover.hslLightness), 1)
+    // A wash of that colour from the left.
+    Rectangle {
+      anchors.fill: parent
+      radius: parent.radius
+      opacity: Media.hasCoverTint ? 1 : 0
 
-        Behavior on cover {
-          ColorAnimation {
-            duration: Theme.motionAmbient
-          }
-        }
-
-        // A wash of that colour from the left.
-        Rectangle {
-          anchors.fill: parent
-          radius: parent.radius
-          opacity: Media.hasCoverTint ? 1 : 0
-
-          Behavior on opacity {
-            NumberAnimation {
-              duration: Theme.motionAmbient
-            }
-          }
-
-          gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop {
-              position: 0
-              color: Qt.rgba(mediaSection.cover.r, mediaSection.cover.g, mediaSection.cover.b, 0.34)
-            }
-            GradientStop {
-              position: 0.8
-              color: Qt.rgba(mediaSection.cover.r, mediaSection.cover.g, mediaSection.cover.b, 0)
-            }
-          }
-        }
-
-        ClippingRectangle {
-          id: mediaArt
-          anchors.left: parent.left
-          anchors.leftMargin: 9
-          anchors.verticalCenter: parent.verticalCenter
-          width: 36
-          height: 36
-          radius: Theme.corner(8)
-          color: Theme.accentSoft
-
-          Image {
-            anchors.fill: parent
-            source: Media.artUrl
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize.width: 108
-            sourceSize.height: 108
-            mipmap: true
-          }
-        }
-
-        Column {
-          anchors.left: mediaArt.right
-          anchors.leftMargin: 11
-          anchors.right: mediaControls.left
-          anchors.rightMargin: 8
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: 2
-
-          Label {
-            width: parent.width
-            text: Media.title || "Nothing playing"
-            font.bold: true
-          }
-          Label {
-            width: parent.width
-            text: Media.artist
-            font.pixelSize: Theme.smallSize + 1
-            color: Theme.fgDim
-          }
-        }
-
-        Row {
-          id: mediaControls
-          anchors.right: parent.right
-          anchors.rightMargin: 8
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: 2
-
-          Repeater {
-            model: [
-              {
-                glyph: Icons.prev,
-                act: "prev"
-              },
-              {
-                glyph: Media.playing ? Icons.pause : Icons.play,
-                act: "toggle"
-              },
-              {
-                glyph: Icons.next,
-                act: "next"
-              }
-            ]
-
-            delegate: Rectangle {
-              id: mediaBtn
-
-              required property var modelData
-              readonly property bool main: modelData.act === "toggle"
-
-              width: main ? 34 : 28
-              height: width
-              radius: Theme.corner(width / 2)
-              color: mediaBtnArea.containsMouse ? Theme.hover : main ? Qt.rgba(mediaSection.cover.r, mediaSection.cover.g, mediaSection.cover.b, 0.24) : "transparent"
-              scale: mediaBtnArea.pressed ? 0.86 : 1
-
-              Behavior on scale {
-                NumberAnimation {
-                  duration: 260
-                  easing.type: Easing.BezierSpline
-                  easing.bezierCurve: [0.34, 1.56, 0.64, 1, 1, 1]
-                }
-              }
-
-              Glyph {
-                anchors.centerIn: parent
-                text: mediaBtn.modelData.glyph
-                font.pixelSize: mediaBtn.main ? Theme.iconSize + 2 : Theme.iconSize
-                color: mediaBtn.main ? mediaSection.coverInk : Theme.fg
-              }
-
-              MouseArea {
-                id: mediaBtnArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  const p = Media.active;
-                  if (!p)
-                    return;
-                  if (mediaBtn.modelData.act === "prev" && p.canGoPrevious)
-                    p.previous();
-                  else if (mediaBtn.modelData.act === "next" && p.canGoNext)
-                    p.next();
-                  else if (mediaBtn.modelData.act === "toggle" && p.canTogglePlaying)
-                    p.togglePlaying();
-                }
-              }
-            }
-          }
+      Behavior on opacity {
+        NumberAnimation {
+          duration: Theme.motionAmbient
         }
       }
 
-      // ----------------------------------------------------------------- levels
-      Column {
-        id: levelsSection
-        // Wide and alone in its column: spread to the wallpaper's height (64 + 48).
-        spacing: root.wide && !Media.hasPlayer ? 17 : 8
-        transform: Translate {
-          id: levelsShift
+      gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop {
+          position: 0
+          color: Qt.rgba(mediaSection.cover.r, mediaSection.cover.g, mediaSection.cover.b, 0.34)
         }
-
-        Level {
-          glyph: !root.audio || root.audio.muted ? Icons.volMute : root.audio.volume < 0.34 ? Icons.volLow : root.audio.volume < 0.67 ? Icons.volMed : Icons.volHigh
-          value: root.audio ? root.audio.volume : 0
-          readout: !root.audio ? "--" : root.audio.muted ? "off" : Math.round(root.audio.volume * 100)
-          enabled: root.audio !== null
-          onMoved: v => Volume.set(root.sink, v)
-          onGlyphClicked: button => {
-            if (button === Qt.RightButton)
-              Volume.toggleMute(root.sink);
-            else
-              root.request("volume");
-          }
-        }
-
-        Level {
-          glyph: Icons.brightness
-          value: Backlight.brightness
-          readout: Backlight.brightnessAvailable ? Math.round(Backlight.brightness * 100) : "--"
-          enabled: Backlight.brightnessAvailable
-          onMoved: v => Backlight.setBrightness(v)
-          onGlyphClicked: root.request("brightness")
-        }
-
-        Level {
-          glyph: Icons.warmth
-          value: (Backlight.neutralTemperature - Backlight.temperature) / (Backlight.neutralTemperature - Backlight.warmestTemperature)
-          readout: Backlight.temperatureAvailable ? Math.round(value * 100) : "--"
-          enabled: Backlight.temperatureAvailable
-          onMoved: v => Backlight.setTemperature(Math.round(Backlight.neutralTemperature - v * (Backlight.neutralTemperature - Backlight.warmestTemperature)))
-          onGlyphClicked: root.request("brightness")
+        GradientStop {
+          position: 0.8
+          color: Qt.rgba(mediaSection.cover.r, mediaSection.cover.g, mediaSection.cover.b, 0)
         }
       }
     }
 
-    // -------------------------------------------------------------- wallpaper
-    // The current wallpaper (click for the full picker) and the next few in the
-    // folder, applied straight from here with the middle-out reveal.
-    Column {
-      id: wallSection
-      transform: Translate {
-        id: wallShift
-      }
-      width: root.columnWidth
-      spacing: 8
-
     ClippingRectangle {
-      width: root.columnWidth
-      // Wide: as tall as what is beside it, with the strip below.
-      height: root.wide ? Math.max(64, leftColumn.height - (root.upNext.length > 0 ? 48 : 0)) : Skin.mist ? 50 : 64
-      radius: Theme.corner(14)
-      color: Theme.raised
+      id: mediaArt
+      anchors.left: parent.left
+      anchors.leftMargin: 9
+      anchors.verticalCenter: parent.verticalCenter
+      width: 36
+      height: 36
+      radius: Theme.corner(8)
+      color: Theme.accentSoft
 
       Image {
-        id: wallThumb
         anchors.fill: parent
-        source: Wallpaper.current ? "file://" + Wallpaper.thumbFor(Wallpaper.current) : ""
+        source: Media.artUrl
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
-        sourceSize.width: 720
-        scale: wallArea.containsMouse ? 1.06 : 1
-
-        Behavior on scale {
-          NumberAnimation {
-            duration: 900
-            easing.type: Easing.OutQuint
-          }
-        }
+        sourceSize.width: 108
+        sourceSize.height: 108
+        mipmap: true
       }
+    }
 
-      Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-          GradientStop {
-            position: 0.3
-            color: Qt.rgba(0, 0, 0, 0)
-          }
-          GradientStop {
-            position: 1
-            color: Qt.rgba(0, 0, 0, 0.65)
-          }
-        }
+    Column {
+      anchors.left: mediaArt.right
+      anchors.leftMargin: 11
+      anchors.right: mediaControls.left
+      anchors.rightMargin: 8
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: 2
+
+      Label {
+        width: parent.width
+        text: Media.title || "Nothing playing"
+        font.bold: true
       }
-
-      Row {
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.margins: 11
-        spacing: 8
-
-        Glyph {
-          text: Icons.wallpaper
-          color: "white"
-          font.pixelSize: Theme.iconSize
-        }
-        Label {
-          text: "Change wallpaper"
-          font.bold: true
-          color: "white"
-        }
-      }
-
-      MouseArea {
-        id: wallArea
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.request("wallpaper")
-      }
-
-      // Parallax on or off: the wallpaper sliding with the workspaces.
-      Rectangle {
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: 9
-        width: parallaxRow.implicitWidth + 18
-        height: 24
-        radius: Theme.corner(12)
-        color: Wallpaper.parallax ? Theme.accent : parallaxArea.containsMouse ? Qt.rgba(0, 0, 0, 0.6) : Qt.rgba(0, 0, 0, 0.45)
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, Wallpaper.parallax ? 0 : 0.25)
-
-        Behavior on color {
-          ColorAnimation {
-            duration: 180
-          }
-        }
-
-        Row {
-          id: parallaxRow
-          anchors.centerIn: parent
-          spacing: 6
-
-          Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 6
-            height: 6
-            radius: Theme.corner(3)
-            color: Wallpaper.parallax ? Theme.base : "white"
-            opacity: Wallpaper.parallax ? 1 : 0.6
-          }
-          Label {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "Parallax"
-            font.pixelSize: Theme.smallSize
-            font.bold: true
-            color: Wallpaper.parallax ? Theme.base : "white"
-          }
-        }
-
-        MouseArea {
-          id: parallaxArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: Wallpaper.setParallax(!Wallpaper.parallax)
-        }
+      Label {
+        width: parent.width
+        text: Media.artist
+        font.pixelSize: Theme.smallSize + 1
+        color: Theme.fgDim
       }
     }
 
     Row {
-      spacing: 6
+      id: mediaControls
+      anchors.right: parent.right
+      anchors.rightMargin: 8
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: 2
 
       Repeater {
-        model: root.upNext
-
-        delegate: ClippingRectangle {
-          id: nextWall
-
-          required property string modelData
-          required property int index
-
-          width: (root.columnWidth - 6 * 4) / 5
-          height: 40
-          radius: Theme.corner(9)
-          color: Theme.raised
-          border.width: nextArea.containsMouse ? 2 : 0
-          border.color: Theme.accent
-          scale: nextArea.pressed ? 0.92 : 1
-          transform: Translate {
-            y: nextArea.containsMouse ? -2 : 0
-            Behavior on y {
-              NumberAnimation {
-                duration: 200
-                easing.type: Easing.OutCubic
-              }
-            }
+        model: [
+          {
+            glyph: Icons.prev,
+            act: "prev"
+          },
+          {
+            glyph: Media.playing ? Icons.pause : Icons.play,
+            act: "toggle"
+          },
+          {
+            glyph: Icons.next,
+            act: "next"
           }
+        ]
+
+        delegate: Rectangle {
+          id: mediaBtn
+
+          required property var modelData
+          readonly property bool main: modelData.act === "toggle"
+
+          width: main ? 34 : 28
+          height: width
+          radius: Theme.corner(width / 2)
+          color: mediaBtnArea.containsMouse ? Theme.hover : main ? Qt.rgba(mediaSection.cover.r, mediaSection.cover.g, mediaSection.cover.b, 0.24) : "transparent"
+          scale: mediaBtnArea.pressed ? 0.86 : 1
 
           Behavior on scale {
             NumberAnimation {
@@ -937,35 +631,265 @@ MorphPanel {
             }
           }
 
-          Image {
-            anchors.fill: parent
-            source: root.opened ? "file://" + Wallpaper.thumbFor(nextWall.modelData) : ""
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize.width: 180
-            opacity: status === Image.Ready ? 1 : 0
-
-            Behavior on opacity {
-              NumberAnimation {
-                duration: 200
-              }
-            }
+          Glyph {
+            anchors.centerIn: parent
+            text: mediaBtn.modelData.glyph
+            font.pixelSize: mediaBtn.main ? Theme.iconSize + 2 : Theme.iconSize
+            color: mediaBtn.main ? mediaSection.coverInk : Theme.fg
           }
 
           MouseArea {
-            id: nextArea
+            id: mediaBtnArea
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-              root.close();
-              Wallpaper.apply(nextWall.modelData);
+              const p = Media.active;
+              if (!p)
+                return;
+              if (mediaBtn.modelData.act === "prev" && p.canGoPrevious)
+                p.previous();
+              else if (mediaBtn.modelData.act === "next" && p.canGoNext)
+                p.next();
+              else if (mediaBtn.modelData.act === "toggle" && p.canTogglePlaying)
+                p.togglePlaying();
             }
           }
         }
       }
     }
+  }
+
+  // ----------------------------------------------------------------- levels
+  Column {
+    id: levelsSection
+    spacing: 8
+    transform: Translate {
+      id: levelsShift
     }
+
+    Level {
+      glyph: !root.audio || root.audio.muted ? Icons.volMute : root.audio.volume < 0.34 ? Icons.volLow : root.audio.volume < 0.67 ? Icons.volMed : Icons.volHigh
+      value: root.audio ? root.audio.volume : 0
+      readout: !root.audio ? "--" : root.audio.muted ? "off" : Math.round(root.audio.volume * 100)
+      enabled: root.audio !== null
+      onMoved: v => Volume.set(root.sink, v)
+      onGlyphClicked: button => {
+        if (button === Qt.RightButton)
+          Volume.toggleMute(root.sink);
+        else
+          root.request("volume");
+      }
+    }
+
+    Level {
+      glyph: Icons.brightness
+      value: Backlight.brightness
+      readout: Backlight.brightnessAvailable ? Math.round(Backlight.brightness * 100) : "--"
+      enabled: Backlight.brightnessAvailable
+      onMoved: v => Backlight.setBrightness(v)
+      onGlyphClicked: root.request("brightness")
+    }
+
+    Level {
+      glyph: Icons.warmth
+      value: (Backlight.neutralTemperature - Backlight.temperature) / (Backlight.neutralTemperature - Backlight.warmestTemperature)
+      readout: Backlight.temperatureAvailable ? Math.round(value * 100) : "--"
+      enabled: Backlight.temperatureAvailable
+      onMoved: v => Backlight.setTemperature(Math.round(Backlight.neutralTemperature - v * (Backlight.neutralTemperature - Backlight.warmestTemperature)))
+      onGlyphClicked: root.request("brightness")
+    }
+  }
+
+  // -------------------------------------------------------------- wallpaper
+  // The current wallpaper (click for the full picker) and the next few in the
+  // folder, applied straight from here with the middle-out reveal.
+  Column {
+    id: wallSection
+    transform: Translate {
+      id: wallShift
+    }
+    width: root.inner
+    spacing: 8
+
+  ClippingRectangle {
+    width: root.inner
+    height: Skin.mist ? 50 : 64
+    radius: Theme.corner(14)
+    color: Theme.raised
+
+    Image {
+      id: wallThumb
+      anchors.fill: parent
+      source: Wallpaper.current ? "file://" + Wallpaper.thumbFor(Wallpaper.current) : ""
+      fillMode: Image.PreserveAspectCrop
+      asynchronous: true
+      sourceSize.width: 720
+      scale: wallArea.containsMouse ? 1.06 : 1
+
+      Behavior on scale {
+        NumberAnimation {
+          duration: 900
+          easing.type: Easing.OutQuint
+        }
+      }
+    }
+
+    Rectangle {
+      anchors.fill: parent
+      gradient: Gradient {
+        GradientStop {
+          position: 0.3
+          color: Qt.rgba(0, 0, 0, 0)
+        }
+        GradientStop {
+          position: 1
+          color: Qt.rgba(0, 0, 0, 0.65)
+        }
+      }
+    }
+
+    Row {
+      anchors.left: parent.left
+      anchors.bottom: parent.bottom
+      anchors.margins: 11
+      spacing: 8
+
+      Glyph {
+        text: Icons.wallpaper
+        color: "white"
+        font.pixelSize: Theme.iconSize
+      }
+      Label {
+        text: "Change wallpaper"
+        font.bold: true
+        color: "white"
+      }
+    }
+
+    MouseArea {
+      id: wallArea
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: root.request("wallpaper")
+    }
+
+    // Parallax on or off: the wallpaper sliding with the workspaces.
+    Rectangle {
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      anchors.margins: 9
+      width: parallaxRow.implicitWidth + 18
+      height: 24
+      radius: Theme.corner(12)
+      color: Wallpaper.parallax ? Theme.accent : parallaxArea.containsMouse ? Qt.rgba(0, 0, 0, 0.6) : Qt.rgba(0, 0, 0, 0.45)
+      border.width: 1
+      border.color: Qt.rgba(1, 1, 1, Wallpaper.parallax ? 0 : 0.25)
+
+      Behavior on color {
+        ColorAnimation {
+          duration: 180
+        }
+      }
+
+      Row {
+        id: parallaxRow
+        anchors.centerIn: parent
+        spacing: 6
+
+        Rectangle {
+          anchors.verticalCenter: parent.verticalCenter
+          width: 6
+          height: 6
+          radius: Theme.corner(3)
+          color: Wallpaper.parallax ? Theme.base : "white"
+          opacity: Wallpaper.parallax ? 1 : 0.6
+        }
+        Label {
+          anchors.verticalCenter: parent.verticalCenter
+          text: "Parallax"
+          font.pixelSize: Theme.smallSize
+          font.bold: true
+          color: Wallpaper.parallax ? Theme.base : "white"
+        }
+      }
+
+      MouseArea {
+        id: parallaxArea
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: Wallpaper.setParallax(!Wallpaper.parallax)
+      }
+    }
+  }
+
+  Row {
+    spacing: 6
+
+    Repeater {
+      model: root.upNext
+
+      delegate: ClippingRectangle {
+        id: nextWall
+
+        required property string modelData
+        required property int index
+
+        width: (root.inner - 6 * 4) / 5
+        height: 40
+        radius: Theme.corner(9)
+        color: Theme.raised
+        border.width: nextArea.containsMouse ? 2 : 0
+        border.color: Theme.accent
+        scale: nextArea.pressed ? 0.92 : 1
+        transform: Translate {
+          y: nextArea.containsMouse ? -2 : 0
+          Behavior on y {
+            NumberAnimation {
+              duration: 200
+              easing.type: Easing.OutCubic
+            }
+          }
+        }
+
+        Behavior on scale {
+          NumberAnimation {
+            duration: 260
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.34, 1.56, 0.64, 1, 1, 1]
+          }
+        }
+
+        Image {
+          anchors.fill: parent
+          source: root.opened ? "file://" + Wallpaper.thumbFor(nextWall.modelData) : ""
+          fillMode: Image.PreserveAspectCrop
+          asynchronous: true
+          sourceSize.width: 180
+          opacity: status === Image.Ready ? 1 : 0
+
+          Behavior on opacity {
+            NumberAnimation {
+              duration: 200
+            }
+          }
+        }
+
+        MouseArea {
+          id: nextArea
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            root.close();
+            Wallpaper.apply(nextWall.modelData);
+          }
+        }
+      }
+    }
+  }
   }
 
   // ---------------------------------------------------------- apps & tools
@@ -973,7 +897,6 @@ MorphPanel {
   // this card stays short enough for the screen.
   Rectangle {
     id: appsSection
-    visible: !root.wide
     width: root.inner
     height: Skin.mist ? 40 : 46
     radius: Theme.corner(14)
@@ -1050,55 +973,9 @@ MorphPanel {
     height: 34
 
     // The button being held down, and the one the pointer is over; the buttons
-    // that end your session fire only after being held (see `holdMs`).
+    // that end your session fire only after being held (SessionActions.qml).
     property string armed: ""
     property string hovered: ""
-    readonly property int holdMs: 700
-
-    readonly property var actions: [
-      {
-        id: "screensaver",
-        label: "Screensaver",
-        glyph: Icons.screensaver,
-        confirm: false
-      },
-      {
-        id: "lock",
-        label: "Lock",
-        glyph: Icons.lock,
-        confirm: false,
-        cmd: ["sh", "-c", "if [ -x ~/.local/bin/lockscreen ]; then ~/.local/bin/lockscreen; else hyprlock; fi"]
-      },
-      {
-        id: "suspend",
-        label: "Sleep",
-        glyph: Icons.sleep,
-        confirm: false,
-        cmd: ["systemctl", "suspend"]
-      },
-      {
-        id: "logout",
-        label: "Log out",
-        glyph: Icons.logout,
-        confirm: true,
-        cmd: ["sh", "-c", "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 || hyprctl dispatch exit"]
-      },
-      {
-        id: "reboot",
-        label: "Restart",
-        glyph: Icons.restart,
-        confirm: true,
-        cmd: ["systemctl", "reboot"]
-      },
-      {
-        id: "poweroff",
-        label: "Shut down",
-        glyph: Icons.power,
-        confirm: true,
-        cmd: ["systemctl", "poweroff"]
-      }
-    ]
-
     id: session
     transform: Translate {
       id: sessionShift
@@ -1117,12 +994,7 @@ MorphPanel {
     function trigger(action) {
       session.armed = "";
       root.close();
-      if (action.id === "screensaver")
-        Screensaver.start();
-      else if (action.confirm)
-        Moments.runSession(action.label, action.cmd);
-      else
-        Quickshell.execDetached(action.cmd);
+      SessionActions.run(action);
     }
 
     Label {
@@ -1133,7 +1005,7 @@ MorphPanel {
       color: session.armed || session.hovered ? Theme.crit : Theme.fgDim
       text: {
         if (session.armed || session.hovered) {
-          const a = session.actions.find(x => x.id === (session.armed || session.hovered));
+          const a = SessionActions.actions.find(x => x.id === (session.armed || session.hovered));
           return "Hold to " + a.label.toLowerCase();
         }
         if (!root.battery || !root.battery.isPresent)
@@ -1155,7 +1027,7 @@ MorphPanel {
       spacing: 5
 
       Repeater {
-        model: session.actions
+        model: SessionActions.actions
 
         delegate: Rectangle {
           id: pw
@@ -1214,7 +1086,7 @@ MorphPanel {
             // `from` and `duration` are set when the press starts (a binding
             // on the value being animated would change them mid-run).
             to: 1
-            duration: session.holdMs
+            duration: SessionActions.holdMs
             onFinished: {
               if (pw.held >= 1) {
                 pw.held = 0;
@@ -1266,7 +1138,7 @@ MorphPanel {
               holdDrain.stop();
               holdFill.stop();
               holdFill.from = pw.held;
-              holdFill.duration = session.holdMs * (1 - pw.held);
+              holdFill.duration = SessionActions.holdMs * (1 - pw.held);
               holdFill.start();
             }
             onReleased: if (pw.modelData.confirm)
