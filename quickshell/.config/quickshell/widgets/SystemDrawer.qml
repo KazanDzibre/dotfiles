@@ -15,6 +15,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import qs
+import qs.widgets
 
 Item {
   id: root
@@ -118,20 +119,20 @@ Item {
     return w;
   }
 
-  // As many as fit beside the island, decided when it opens so none come or go
-  // under the pointer.
+  // As many as fit beside the island. While it is out none are taken away from
+  // under the pointer, but they come back once the island makes room.
   property int shownCount: dials.length
   function fit() {
     const room = root.screenWidth / 2 - root.islandReach - 4;
     let n = root.dials.length;
     while (n > 3 && root.widthOf(n) > room)
       n--;
-    root.shownCount = n;
+    if (!root.moving || n > root.shownCount)
+      root.shownCount = Math.min(n, root.dials.length);
   }
-  onDialsChanged: {
-    if (!open)
-      fit();
-  }
+  onDialsChanged: fit()
+  onIslandReachChanged: fit()
+  onScreenWidthChanged: fit()
 
   // ------------------------------------------------------------------ motion
   property bool open: false
@@ -186,32 +187,23 @@ Item {
     fillet: Skin.islandBorder ? 0 : Math.min(12, 5 + width * 0.2)
   }
 
-  // With the island's border on, the same line round the drawer.
-  Shape {
-    anchors.fill: tab
-    visible: Skin.island && Skin.islandBorder
-    preferredRendererType: Shape.CurveRenderer
-    ShapePath {
-      fillColor: "transparent"
-      strokeColor: Theme.accent
-      strokeWidth: 2
-      startX: 1
-      startY: 0
-      PathLine {
-        x: 1
-        y: tab.height - Math.max(1, tab.r)
-      }
-      PathQuad {
-        x: Math.max(1, tab.r)
-        y: tab.height - 1
-        controlX: 1
-        controlY: tab.height - 1
-      }
-      PathLine {
-        x: tab.width
-        y: tab.height - 1
-      }
-    }
+  // With the island's border on, the drawer wears it too: the island's own rims,
+  // their far side off the screen.
+  DynamicIsland.TabRim {
+    visible: Skin.island && Skin.islandBorder && !Skin.creamy
+    x: tab.x
+    width: tab.width + 40
+    height: tab.height
+    r: tab.r
+    trail: root.mix(36, 110, Math.min(1, root.k))
+  }
+  DynamicIsland.PaperRim {
+    visible: Skin.island && Skin.islandBorder && Skin.creamy
+    x: Math.round(tab.x)
+    width: Math.round(tab.width) + 40
+    height: tab.height
+    r: tab.r
+    trail: root.mix(50, 150, Math.min(1, root.k))
   }
 
   Item {
@@ -334,8 +326,7 @@ Item {
     onContainsMouseChanged: {
       if (containsMouse) {
         leaving.stop();
-        if (!root.open && root.k < 0.05)
-          root.fit();
+        root.fit();
         root.open = true;
       } else {
         leaving.restart();
