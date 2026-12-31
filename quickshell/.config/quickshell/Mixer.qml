@@ -29,7 +29,9 @@ Singleton {
   property real pressedAt: 0
   // Still on screen while it slips back in; set by the widget.
   property bool folding: false
-  readonly property bool active: open || folding || solo !== ""
+  // The sound panel is open (widgets/SoundStrip.qml).
+  property bool watched: false
+  readonly property bool active: open || folding || watched || solo !== ""
 
   function show(stay) {
     root.sticky = stay;
@@ -230,7 +232,7 @@ Singleton {
   Instantiator {
     id: ears
     model: ScriptModel {
-      values: root.open ? root.streams : []
+      values: root.open || root.watched ? root.streams : []
     }
     delegate: PwNodePeakMonitor {
       required property var modelData

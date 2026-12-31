@@ -18,14 +18,26 @@ Item {
   // MouseArea, so we only need to reflect it visually.
   signal moved(real value)
 
-  implicitHeight: root.pill ? 26 : 20
+  implicitHeight: Skin.island ? 28 : root.pill ? 26 : 20
 
   function clamp(v) {
     return Math.max(0, Math.min(1, v));
   }
 
+  // Dynamic island: a ruler of ticks.
+  Loader {
+    anchors.fill: parent
+    active: Skin.island
+    sourceComponent: TickRuler {
+      value: root.value
+      tint: root.fill === Theme.accent ? Ticks.plain : () => root.fill
+      onMoved: v => root.moved(v)
+    }
+  }
+
   Rectangle {
     id: track
+    visible: !Skin.island
 
     anchors.verticalCenter: parent.verticalCenter
     width: parent.width
@@ -86,7 +98,7 @@ Item {
 
   Rectangle {
     id: knob
-    visible: !root.pill
+    visible: !root.pill && !Skin.island
 
     x: (track.width - width) * root.clamp(root.value)
     anchors.verticalCenter: parent.verticalCenter
@@ -112,6 +124,7 @@ Item {
 
   MouseArea {
     id: mouse
+    enabled: !Skin.island
 
     anchors.fill: parent
     anchors.margins: -6      // easier to grab than a 6px track

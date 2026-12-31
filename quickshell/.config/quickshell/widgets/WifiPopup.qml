@@ -117,55 +117,18 @@ MorphPanel {
     width: parent.width
     height: 24
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "WI-FI"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Wi-Fi"
     }
 
     // Radio on/off
-    Rectangle {
+    PanelSwitch {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      width: 36
-      height: 20
-      radius: Theme.corner(10)
-      color: Networking.wifiEnabled ? Theme.accent : Theme.raised
-
-      Behavior on color {
-        ColorAnimation {
-          duration: Theme.animFast
-        }
-      }
-
-      Rectangle {
-        x: Networking.wifiEnabled ? parent.width - width - 3 : 3
-        anchors.verticalCenter: parent.verticalCenter
-        width: 14
-        height: 14
-        radius: Theme.corner(7)
-        color: Networking.wifiEnabled ? Theme.base : Theme.fgDim
-
-        Behavior on x {
-          NumberAnimation {
-            duration: Theme.animSlow
-            easing.type: Easing.OutBack
-          }
-        }
-      }
-
-      MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
-      }
+      on: Networking.wifiEnabled
+      onToggled: Links.toggleWifi()
     }
   }
 
@@ -380,11 +343,12 @@ MorphPanel {
 
           required property var modelData
           readonly property bool busy: modelData.stateChanging
+          readonly property int signal: Math.round(modelData.signalStrength <= 1.0 ? modelData.signalStrength * 100 : modelData.signalStrength)
 
           width: listColumn.width
           height: 34
           radius: Theme.corner(9)
-          color: modelData.connected ? Theme.accentSoft : rowHover.containsMouse ? Theme.hover : "transparent"
+          color: modelData.connected ? Theme.picked : rowHover.containsMouse ? Theme.rowHover : "transparent"
 
           Behavior on color {
             ColorAnimation {
@@ -398,6 +362,7 @@ MorphPanel {
             anchors.left: parent.left
             anchors.leftMargin: 9
             anchors.verticalCenter: parent.verticalCenter
+            opacity: Skin.island ? 0 : 1
             text: root.signalGlyph(netRow.modelData.signalStrength)
             font.family: Theme.iconFamily
             font.pixelSize: Theme.iconSize
@@ -406,9 +371,9 @@ MorphPanel {
 
           Column {
             anchors.left: strengthIcon.right
-            anchors.leftMargin: 9
+            anchors.leftMargin: Skin.island ? 15 : 9
             anchors.right: parent.right
-            anchors.rightMargin: 32
+            anchors.rightMargin: Skin.island ? 66 : 32
             anchors.verticalCenter: parent.verticalCenter
             spacing: 0
 
@@ -433,6 +398,32 @@ MorphPanel {
               font.pixelSize: Theme.smallSize - 1
               color: Theme.fgDim
             }
+          }
+
+          // Dynamic island: how strong it is on a dial, and in figures.
+          TickDial {
+            visible: Skin.island
+            anchors.centerIn: strengthIcon
+            radius: 11
+            ticks: 15
+            tickLength: 4
+            tickWidth: 1.4
+            glows: netRow.modelData.connected
+            sweeps: false
+            value: netRow.signal / 100
+            tint: netRow.modelData.connected ? Ticks.plain : () => Theme.fgDim
+          }
+          Text {
+            renderType: Theme.textRender
+            visible: Skin.island && !netRow.busy
+            anchors.right: parent.right
+            anchors.rightMargin: 32
+            anchors.verticalCenter: parent.verticalCenter
+            text: netRow.signal + "%"
+            font.family: Theme.textFamily
+            font.features: Theme.tabular
+            font.pixelSize: Theme.smallSize
+            color: Theme.fgDim
           }
 
           // Lock badge for anything that isn't an open network.

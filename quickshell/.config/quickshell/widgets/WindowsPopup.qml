@@ -55,17 +55,10 @@ MorphPanel {
     width: parent.width
     height: 20
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "OPEN WINDOWS"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Open windows"
     }
 
     Text {
@@ -181,7 +174,7 @@ MorphPanel {
           width: listColumn.width
           height: 34
           radius: Theme.corner(9)
-          color: isActive ? Theme.accentSoft : rowHover.containsMouse ? Theme.hover : "transparent"
+          color: isActive ? Theme.picked : rowHover.containsMouse ? Theme.rowHover : "transparent"
 
           Behavior on color {
             ColorAnimation {

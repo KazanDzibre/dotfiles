@@ -26,13 +26,15 @@ Item {
 
   // True while any panel is out of the pill (open, or still shrinking back).
   // The bar hides the real pill meanwhile: the panel has become it.
-  readonly property bool panelOut: cc.visible || strip.visible || wifiPopup.visible || bluetoothPopup.visible || volumePopup.visible || brightnessPopup.visible || tonesPopup.visible || windowsPopup.visible || clipboardPopup.visible || sysInfoPopup.visible || updatesPopup.visible || dashboardPopup.visible || drivesPopup.visible || shortcutsPopup.visible || toolsPopup.visible || notificationPopup.visible
+  readonly property bool panelOut: cc.visible || strip.visible || wifiPopup.visible || bluetoothPopup.visible || volumePopup.visible || soundStrip.visible || brightnessPopup.visible || tonesPopup.visible || windowsPopup.visible || clipboardPopup.visible || sysInfoPopup.visible || updatesPopup.visible || dashboardPopup.visible || drivesPopup.visible || shortcutsPopup.visible || toolsPopup.visible || notificationPopup.visible
 
   // The Dynamic island has a control center of its own.
   readonly property var center: Skin.island ? strip : cc
   onCenterChanged: {
     cc.close();
     strip.close();
+    volumePopup.close();
+    soundStrip.close();
   }
 
   // The bar takes keyboard focus only while one of these needs typing.
@@ -55,7 +57,7 @@ Item {
     const panels = {
       wifi: wifiPopup,
       bluetooth: bluetoothPopup,
-      volume: volumePopup,
+      volume: Skin.island ? soundStrip : volumePopup,
       brightness: brightnessPopup,
       tones: tonesPopup,
       windows: windowsPopup,
@@ -186,6 +188,15 @@ Item {
     pillWidth: root.pillWidth
     showBack: true
     onBack: root.backToCenter(volumePopup)
+  }
+
+  // The same for the Dynamic island.
+  SoundStrip {
+    id: soundStrip
+    screen: root.barScreen
+    pillWidth: root.pillWidth
+    showBack: true
+    onBack: root.backToCenter(soundStrip)
   }
 
   BrightnessPopup {

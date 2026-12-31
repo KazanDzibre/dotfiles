@@ -34,17 +34,10 @@ MorphPanel {
     width: parent.width
     height: 22
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "CLIPBOARD"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Clipboard"
     }
 
     Row {
@@ -204,7 +197,7 @@ MorphPanel {
           width: list.width
           height: 34
           radius: Theme.corner(8)
-          color: rowHover.containsMouse ? Theme.hover : "transparent"
+          color: rowHover.containsMouse ? Theme.rowHover : "transparent"
 
           Behavior on color {
             ColorAnimation {

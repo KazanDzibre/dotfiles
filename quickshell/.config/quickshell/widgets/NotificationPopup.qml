@@ -14,17 +14,10 @@ MorphPanel {
     width: parent.width
     height: 24
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "NOTIFICATIONS"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Notifications"
     }
 
     Row {

@@ -93,17 +93,10 @@ MorphPanel {
     width: parent.width
     height: 24
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "BLUETOOTH"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Bluetooth"
     }
 
     Row {
@@ -138,43 +131,10 @@ MorphPanel {
         }
       }
 
-      Rectangle {
+      PanelSwitch {
         anchors.verticalCenter: parent.verticalCenter
-        width: 36
-        height: 20
-        radius: Theme.corner(10)
-        color: root.poweredOn ? Theme.accent : Theme.raised
-
-        Behavior on color {
-          ColorAnimation {
-            duration: Theme.animFast
-          }
-        }
-
-        Rectangle {
-          x: root.poweredOn ? parent.width - width - 3 : 3
-          anchors.verticalCenter: parent.verticalCenter
-          width: 14
-          height: 14
-          radius: Theme.corner(7)
-          color: root.poweredOn ? Theme.base : Theme.fgDim
-
-          Behavior on x {
-            NumberAnimation {
-              duration: Theme.animSlow
-              easing.type: Easing.OutBack
-            }
-          }
-        }
-
-        MouseArea {
-          anchors.fill: parent
-          cursorShape: Qt.PointingHandCursor
-          onClicked: {
-            if (root.adapter)
-              root.adapter.enabled = !root.adapter.enabled;
-          }
-        }
+        on: root.poweredOn
+        onToggled: Links.toggleBluetooth()
       }
     }
   }
@@ -227,12 +187,12 @@ MorphPanel {
 
           readonly property bool isBusy: root.busy(modelData)
           readonly property bool known: modelData.paired || modelData.bonded
-          readonly property string iconUrl: Icons.themeIcon(modelData.icon)
+          readonly property string iconUrl: Skin.island ? "" : Icons.themeIcon(modelData.icon)
 
           width: listColumn.width
-          height: 36
+          height: Skin.island ? 42 : 36
           radius: Theme.corner(9)
-          color: modelData.connected ? Theme.accentSoft : rowHover.containsMouse ? Theme.hover : "transparent"
+          color: modelData.connected ? Theme.picked : rowHover.containsMouse ? Theme.rowHover : "transparent"
 
           Behavior on color {
             ColorAnimation {
@@ -264,9 +224,23 @@ MorphPanel {
             color: deviceRow.modelData.connected ? Theme.accent : Theme.fg
           }
 
+          // Dynamic island: its battery round the glyph.
+          TickDial {
+            visible: Skin.island && deviceRow.modelData.connected && deviceRow.modelData.batteryAvailable
+            x: 18 - radius
+            anchors.verticalCenter: parent.verticalCenter
+            radius: 17
+            ticks: 21
+            tickLength: 3.5
+            tickWidth: 1.4
+            sweeps: false
+            value: deviceRow.modelData.battery <= 1.0 ? deviceRow.modelData.battery : deviceRow.modelData.battery / 100
+            tint: value <= 0.2 ? () => Ticks.hot : () => Ticks.green
+          }
+
           Column {
             anchors.left: parent.left
-            anchors.leftMargin: 35
+            anchors.leftMargin: Skin.island ? 45 : 35
             anchors.right: forgetButton.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter

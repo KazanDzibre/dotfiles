@@ -275,6 +275,12 @@ Singleton {
   // (white), not grey ink, which turned a panel full of tiles into a solid slab.
   readonly property color raised: Skin.creamy ? Qt.rgba(fg.r, fg.g, fg.b, 0.07) : isLight ? Qt.rgba(1, 1, 1, 0.34) : Qt.rgba(fg.r, fg.g, fg.b, Skin.mist ? 0.08 : 0.13)
   readonly property color hover: Skin.creamy ? Qt.rgba(fg.r, fg.g, fg.b, 0.12) : isLight ? Qt.rgba(1, 1, 1, 0.52) : Qt.rgba(fg.r, fg.g, fg.b, 0.16)
+  // In a panel: a tile, a row under the pointer, the row in use, and the line
+  // between two parts. The Dynamic island does without boxes: colour and ticks.
+  readonly property color tile: Skin.island ? "transparent" : raised
+  readonly property color rowHover: Skin.island ? Qt.rgba(fg.r, fg.g, fg.b, 0.07) : hover
+  readonly property color picked: Skin.island ? "transparent" : accentSoft
+  readonly property color rule: Skin.island ? "transparent" : border
   readonly property color border: Qt.rgba(fg.r, fg.g, fg.b, isLight ? 0.13 : 0.09)
   readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, isLight ? 0.16 : 0.20)
 

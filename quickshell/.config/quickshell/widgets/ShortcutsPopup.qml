@@ -17,15 +17,15 @@ MorphPanel {
 
   readonly property var sections: [
     {
-      title: "SEARCH  ·  SUPER + SHIFT + D",
+      title: "Search  ·  Super + Shift + D",
       rows: [["pick", "Pick a colour anywhere on screen"], ["note …", "Save a quick note"], ["note at 15:00 …", "A note that reminds you"], ["notes", "Open your notes in Neovim"], ["noted", "Tick notes off in the island"], ["?question", "Ask the AI"], ["200 + 15%", "Sums, copied with Enter"], ["time in tokyo", "Time zones, units and dates"], [":fire", "Find an emoji, Enter copies it"], ["gif cats", "Search GIFs, Enter copies the GIF"], ["gif", "Trending GIFs"], ["wifiqr", "QR code that joins this Wi-Fi"], ["timer", "Stopwatch with laps"], ["kill", "Heaviest programs, Enter quits one"], ["help", "This list"]]
     },
     {
-      title: "THE ISLAND",
+      title: "The island",
       rows: [["Click", "Player, notifications or Today"], ["Hold", "Quick toggles: Wi-Fi, Bluetooth, …"], ["Right click", "Play or pause"], ["Scroll", "Volume"], ["Swipe sideways", "Next or previous track"], ["Hover", "Peek at more detail"], ["Drop a file", "Park it on the shelf"], ["Scroll on Today", "Walk through the days"]]
     },
     {
-      title: "KEYS",
+      title: "Keys",
       rows: [["Super Shift D", "Search"], ["Super Shift V", "Clipboard history"], ["Super C", "Saved commands, Enter copies one"], ["Super Shift W", "Wallpaper picker"], ["Super Shift P", "Screenshot an area (also Print)"], ["Shift Print", "Screenshot the whole screen"], ["Super Shift A", "Keep awake"], ["Super N", "Workspace numbers on the dots"], ["Super A", "Sound drops: hold, or tap to keep them out"]]
     }
   ]
@@ -66,15 +66,8 @@ MorphPanel {
             spacing: 4
             topPadding: index === 0 ? 0 : 10
 
-            Text {
-              renderType: Theme.textRender
+            PanelTitle {
               text: section.modelData.title
-              font.family: Theme.textFamily
-              font.features: Theme.tabular
-              font.pixelSize: Theme.smallSize
-              font.bold: true
-              font.letterSpacing: 1
-              color: Theme.fgDim
               bottomPadding: 2
             }
 
@@ -95,7 +88,7 @@ MorphPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   width: chipText.implicitWidth + 16
                   height: 22
-                  radius: Theme.corner(7)
+                  radius: Skin.island ? 11 : Theme.corner(7)
                   color: Theme.raised
 
                   Text {
@@ -107,7 +100,7 @@ MorphPanel {
                     font.features: Theme.tabular
                     font.pixelSize: Theme.smallSize + 1
                     font.bold: true
-                    color: Theme.accent
+                    color: Skin.island ? Theme.fg : Theme.accent
                   }
                 }
 

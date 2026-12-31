@@ -44,17 +44,10 @@ MorphPanel {
     width: parent.width
     height: 26
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "DASHBOARD"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Dashboard"
     }
 
     Row {
@@ -133,7 +126,7 @@ MorphPanel {
         width: (tabs.width - tabs.spacing * 2) / 3
         height: 32
         radius: Theme.corner(9)
-        color: current ? Theme.accentSoft : tabHover.containsMouse ? Theme.hover : Theme.raised
+        color: current ? Theme.picked : tabHover.containsMouse ? Theme.rowHover : Theme.tile
 
         Behavior on color {
           ColorAnimation {
@@ -166,6 +159,15 @@ MorphPanel {
           }
         }
 
+        // Dynamic island: ticks under the one you are on.
+        TickRow {
+          visible: Skin.island
+          anchors.horizontalCenter: parent.horizontalCenter
+          y: parent.height - 3
+          width: parent.width - 24
+          lit: tab.current ? 1 : 0
+        }
+
         MouseArea {
           id: tabHover
           anchors.fill: parent
@@ -181,7 +183,8 @@ MorphPanel {
   Item {
     id: pages
     width: parent.width
-    height: 430
+    // Dynamic island: no taller than the quotes need.
+    height: Skin.island && Dashboard.tab === "stocks" ? Math.min(430, quoteList.implicitHeight) : 430
 
     // --------------------------------------------------------- markets
     Flickable {
@@ -211,7 +214,7 @@ MorphPanel {
             width: quoteList.width
             height: 54
             radius: Theme.corner(10)
-            color: quoteHover.containsMouse ? Theme.hover : Theme.raised
+            color: quoteHover.containsMouse ? Theme.rowHover : Theme.tile
 
             Behavior on color {
               ColorAnimation {
@@ -354,7 +357,7 @@ MorphPanel {
             implicitHeight: storyText.implicitHeight + 18
             height: implicitHeight
             radius: Theme.corner(10)
-            color: storyHover.containsMouse ? Theme.hover : "transparent"
+            color: storyHover.containsMouse ? Theme.rowHover : "transparent"
 
             Behavior on color {
               ColorAnimation {
@@ -519,7 +522,7 @@ MorphPanel {
               implicitHeight: postText.implicitHeight + 18
               height: implicitHeight
               radius: Theme.corner(10)
-              color: postHover.containsMouse ? Theme.hover : "transparent"
+              color: postHover.containsMouse ? Theme.rowHover : "transparent"
 
               Behavior on color {
                 ColorAnimation {

@@ -27,17 +27,10 @@ MorphPanel {
     width: parent.width
     height: 20
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "USB DRIVES"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "USB drives"
     }
 
     Text {
@@ -67,7 +60,7 @@ MorphPanel {
       width: parent.width
       height: body.implicitHeight + 20
       radius: Theme.corner(10)
-      color: Theme.raised
+      color: Theme.tile
 
       Column {
         id: body

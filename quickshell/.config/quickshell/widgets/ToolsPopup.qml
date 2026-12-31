@@ -33,7 +33,7 @@ MorphPanel {
     width: (root.inner - 24) / 4
     height: 60
     radius: Theme.corner(14)
-    color: launchArea.containsMouse ? Theme.accentSoft : Theme.raised
+    color: launchArea.containsMouse ? (Skin.island ? Theme.rowHover : Theme.accentSoft) : Theme.tile
     scale: launchArea.pressed ? 0.93 : 1
     transform: Translate {
       y: launchArea.containsMouse ? -2 : 0
@@ -114,15 +114,8 @@ MorphPanel {
     }
   }
 
-  Text {
-    renderType: Theme.textRender
-    text: "APPS & TOOLS"
-    font.family: Theme.textFamily
-    font.features: Theme.tabular
-    font.pixelSize: Theme.smallSize
-    font.bold: true
-    font.letterSpacing: 1
-    color: Theme.fgDim
+  PanelTitle {
+    text: "Apps & tools"
   }
 
   Grid {

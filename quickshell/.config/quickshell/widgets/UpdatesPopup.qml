@@ -38,17 +38,10 @@ MorphPanel {
     width: parent.width
     height: 24
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "UPDATES"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Updates"
     }
 
     Row {
@@ -228,7 +221,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 32
-    radius: Theme.corner(9)
+    radius: Skin.island ? 16 : Theme.corner(9)
     visible: Updates.count > 0
     color: installHover.containsMouse ? Theme.accent : Theme.accentSoft
 

@@ -74,34 +74,8 @@ MorphPanel {
     return out;
   }
 
-  // ----------------------------------------------------------------- colours
-  readonly property bool pale: Skin.creamy
-  readonly property color amber: pale ? Theme.warn : "#f9b35e"
-  readonly property color hot: pale ? Theme.crit : "#ff5438"
-  readonly property color sun: pale ? Theme.warn : "#fff4d6"
-  readonly property color green: pale ? "#2f7d46" : "#78d28c"
-
-  function blend(a, b, t) {
-    const k = Math.max(0, Math.min(1, t));
-    return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
-  }
-  // Each takes a place along the ticks, 0..1.
-  function plain(v) {
-    return Theme.accent;
-  }
-  // The accent up to about half, then orange, then red.
-  function loud(v) {
-    const t = (v - 0.45) / 0.5;
-    return t < 0.5 ? root.blend(Theme.accent, root.amber, t * 2 - 0.3) : root.blend(root.amber, root.hot, t * 2 - 1);
-  }
-  function light(v) {
-    return root.blend(Theme.accent, root.sun, v);
-  }
-  function glow(v) {
-    return root.blend(Theme.accent, root.amber, v * 1.4);
-  }
   function charge(v) {
-    return !Moments.charging && Moments.batteryPercent <= 20 ? root.hot : root.green;
+    return !Moments.charging && Moments.batteryPercent <= 20 ? Ticks.hot : Ticks.green;
   }
 
   // ------------------------------------------------------------------- panes
@@ -169,169 +143,6 @@ MorphPanel {
     font.pixelSize: 20
   }
 
-  // The light round a marker.
-  component Glow: Shape {
-    id: light
-
-    property color tint
-    property real reach: 10.5
-
-    width: reach * 2
-    height: reach * 2
-    preferredRendererType: Shape.CurveRenderer
-
-    ShapePath {
-      strokeWidth: -1
-      fillGradient: RadialGradient {
-        centerX: light.reach
-        centerY: light.reach
-        focalX: light.reach
-        focalY: light.reach
-        centerRadius: light.reach
-        GradientStop {
-          position: 0
-          color: Qt.rgba(light.tint.r, light.tint.g, light.tint.b, 0.55)
-        }
-        GradientStop {
-          position: 1
-          color: Qt.rgba(light.tint.r, light.tint.g, light.tint.b, 0)
-        }
-      }
-      PathAngleArc {
-        centerX: light.reach
-        centerY: light.reach
-        radiusX: light.reach
-        radiusY: light.reach
-        startAngle: 0
-        sweepAngle: 360
-      }
-    }
-  }
-
-  function tickColor(tint, share, lit, head) {
-    if (head)
-      return root.pale ? Theme.fg : "white";
-    return lit ? Qt.rgba(tint.r, tint.g, tint.b, 0.55 + 0.45 * share) : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, root.pale ? 0.28 : 0.2);
-  }
-
-  component Dial: Item {
-    id: dial
-
-    property real value: 0
-    // A number, or else a glyph.
-    property string number: ""
-    property string glyph: ""
-    property color ink: Theme.fg
-    property var tint: root.plain
-    property int delay: 0
-
-    // Where the marker is, 0..1 along the ticks.
-    property real at: 0
-    readonly property int ticks: 31
-    readonly property int tip: Math.round(at * (ticks - 1))
-    readonly property bool out: root.opened
-
-    width: 58
-    height: 58
-
-    onOutChanged: {
-      settle.stop();
-      if (out) {
-        at = 0;
-        sweep.restart();
-      } else {
-        sweep.stop();
-      }
-    }
-    onValueChanged: {
-      if (out && !sweep.running)
-        settleNow();
-    }
-    // Told where to go rather than bound: a binding may still hold the previous
-    // reading when this runs.
-    function settleNow() {
-      settle.stop();
-      settle.to = Math.max(0, Math.min(1, value));
-      settle.start();
-    }
-
-    SequentialAnimation {
-      id: sweep
-      PauseAnimation {
-        duration: dial.delay
-      }
-      NumberAnimation {
-        target: dial
-        property: "at"
-        from: 0
-        to: 1
-        duration: 340
-        easing.type: Easing.InOutQuad
-      }
-      NumberAnimation {
-        target: dial
-        property: "at"
-        to: Math.max(0, Math.min(1, dial.value))
-        duration: 560
-        easing.type: Easing.InOutQuad
-      }
-      onFinished: dial.settleNow()
-    }
-    NumberAnimation {
-      id: settle
-      target: dial
-      property: "at"
-      duration: 220
-      easing.type: Easing.OutCubic
-    }
-
-    Glow {
-      readonly property real angle: Math.PI * (0.75 + 1.5 * dial.at)
-      visible: dial.at > 0.005
-      tint: dial.tint(dial.at)
-      x: dial.width / 2 + Math.cos(angle) * 26.5 - reach
-      y: dial.height / 2 + Math.sin(angle) * 26.5 - reach
-    }
-
-    Repeater {
-      model: dial.ticks
-
-      delegate: Item {
-        id: tick
-        required property int index
-        readonly property bool head: index === dial.tip && dial.at > 0.005
-
-        x: dial.width / 2
-        y: dial.height / 2
-        rotation: 135 + 270 * index / (dial.ticks - 1)
-        transformOrigin: Item.TopLeft
-
-        Rectangle {
-          x: tick.head ? 22 : 24
-          y: -height / 2
-          width: tick.head ? 9 : 5
-          height: tick.head ? 2.4 : 1.6
-          antialiasing: true
-          color: root.tickColor(dial.tint(tick.index / (dial.ticks - 1)), tick.index / Math.max(1, dial.tip), tick.index <= dial.tip && dial.at > 0.005, tick.head)
-        }
-      }
-    }
-
-    Label {
-      visible: dial.glyph === ""
-      anchors.centerIn: parent
-      text: dial.number
-      font.pixelSize: dial.number.length > 2 ? 16 : 18
-      color: dial.ink
-    }
-    Glyph {
-      visible: dial.glyph !== ""
-      anchors.centerIn: parent
-      text: dial.glyph
-      color: dial.ink
-    }
-  }
-
   // A dial with its name, and the controls that slide out beside it.
   component Pane: Item {
     id: pane
@@ -341,7 +152,7 @@ MorphPanel {
     property real value: 0
     property string number: ""
     property string glyph: ""
-    property var tint: root.plain
+    property var tint: Ticks.plain
     property alias spacing: room.spacing
     default property alias content: room.data
     signal turned(real by)
@@ -377,9 +188,10 @@ MorphPanel {
       onWheel: wheel => pane.turned(wheel.angleDelta.y > 0 ? 0.02 : -0.02)
     }
 
-    Dial {
+    TickDial {
       x: Math.round((root.paneShut - width) / 2)
       y: 18
+      out: root.opened
       value: pane.value
       number: pane.number
       glyph: pane.glyph
@@ -449,14 +261,10 @@ MorphPanel {
     property string name
     property string glyph
     property real value: 0
-    property var tint: root.plain
+    property var tint: Ticks.plain
     property string detail: ""
     signal moved(real v)
     signal nameClicked
-
-    readonly property int ticks: 52
-    readonly property int tip: Math.round(Math.max(0, Math.min(1, value)) * (ticks - 1))
-    readonly property real step: (width - 6) / (ticks - 1)
 
     width: root.roomWidth
     height: 54
@@ -487,59 +295,14 @@ MorphPanel {
       onClicked: root.request(ruler.detail)
     }
 
-    Item {
-      id: band
+    TickRuler {
       y: 20
       width: parent.width
       height: 34
-
-      Glow {
-        visible: ruler.enabled
-        reach: 16
-        tint: ruler.tint(ruler.value)
-        x: 3 + ruler.tip * ruler.step - reach
-        y: band.height / 2 - reach
-      }
-
-      Repeater {
-        model: ruler.ticks
-
-        delegate: Rectangle {
-          required property int index
-          readonly property bool head: index === ruler.tip && ruler.enabled
-
-          x: 3 + index * ruler.step - width / 2
-          y: (band.height - height) / 2
-          width: head ? 2.4 : 1.6
-          height: head ? 24 : index % 10 === 0 ? 16 : 11
-          antialiasing: true
-          color: root.tickColor(ruler.tint(index / (ruler.ticks - 1)), index / Math.max(1, ruler.tip), index <= ruler.tip && ruler.enabled, head)
-
-          Behavior on height {
-            NumberAnimation {
-              duration: 160
-              easing.type: Easing.OutCubic
-            }
-          }
-        }
-      }
-
-      MouseArea {
-        anchors.fill: parent
-        preventStealing: true
-        cursorShape: Qt.PointingHandCursor
-        function to(x) {
-          ruler.moved(Math.max(0, Math.min(1, (x - 3) / (width - 6))));
-        }
-        onPressed: mouse => {
-          root.dragging = true;
-          to(mouse.x);
-        }
-        onPositionChanged: mouse => to(mouse.x)
-        onReleased: root.dragging = false
-        onCanceled: root.dragging = false
-        onWheel: wheel => ruler.moved(Math.max(0, Math.min(1, ruler.value + (wheel.angleDelta.y > 0 ? 0.02 : -0.02))))
-      }
+      value: ruler.value
+      tint: ruler.tint
+      onDraggingChanged: root.dragging = dragging
+      onMoved: v => ruler.moved(v)
     }
   }
 
@@ -729,7 +492,7 @@ MorphPanel {
       value: root.muted ? 0 : root.audio.volume
       number: root.audio ? Math.round(root.audio.volume * 100) : ""
       glyph: root.muted ? Icons.volMute : ""
-      tint: root.loud
+      tint: Ticks.loud
       onTurned: by => Volume.nudge(root.sink, by)
       onRightClicked: Volume.toggleMute(root.sink)
 
@@ -738,7 +501,7 @@ MorphPanel {
         glyph: !root.audio || root.audio.muted ? Icons.volMute : root.audio.volume < 0.34 ? Icons.volLow : root.audio.volume < 0.67 ? Icons.volMed : Icons.volHigh
         value: root.audio ? root.audio.volume : 0
         enabled: root.audio !== null
-        tint: root.loud
+        tint: Ticks.loud
         detail: "volume"
         onMoved: v => Volume.set(root.sink, v)
         onNameClicked: Volume.toggleMute(root.sink)
@@ -841,7 +604,7 @@ MorphPanel {
       value: Backlight.brightnessAvailable ? Backlight.brightness : 0
       number: Backlight.brightnessAvailable ? Math.round(Backlight.brightness * 100) : ""
       glyph: Backlight.brightnessAvailable ? "" : Icons.brightness
-      tint: root.light
+      tint: Ticks.light
       onTurned: by => {
         if (Backlight.brightnessAvailable)
           Backlight.setBrightness(Math.max(0, Math.min(1, Backlight.brightness + by)));
@@ -852,8 +615,7 @@ MorphPanel {
         glyph: Icons.brightness
         value: Backlight.brightness
         enabled: Backlight.brightnessAvailable
-        tint: root.light
-        detail: "brightness"
+        tint: Ticks.light
         onMoved: v => Backlight.setBrightness(v)
       }
       Ruler {
@@ -861,7 +623,7 @@ MorphPanel {
         glyph: Icons.warmth
         value: root.warmth
         enabled: Backlight.temperatureAvailable
-        tint: root.glow
+        tint: Ticks.glow
         onMoved: v => root.setWarmth(v)
       }
     }

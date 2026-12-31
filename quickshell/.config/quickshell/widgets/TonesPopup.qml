@@ -11,7 +11,7 @@ MorphPanel {
   readonly property int columns: 2
   readonly property int tileSpacing: 6
   readonly property int tileWidth: Math.floor((cardWidth - 28 - tileSpacing * (columns - 1)) / columns)
-  readonly property int tileHeight: 40
+  readonly property int tileHeight: Skin.island ? 48 : 40
 
   cardWidth: 300
   align: "center"
@@ -21,17 +21,10 @@ MorphPanel {
     width: parent.width
     height: 20
 
-    Text {
-      renderType: Theme.textRender
+    PanelTitle {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      text: "FREQUENCIES"
-      font.family: Theme.textFamily
-      font.features: Theme.tabular
-      font.pixelSize: Theme.smallSize
-      font.bold: true
-      font.letterSpacing: 1
-      color: Theme.fgDim
+      text: "Frequencies"
     }
 
     Text {
@@ -66,13 +59,14 @@ MorphPanel {
         id: tile
 
         required property var modelData
+        required property int index
 
         readonly property bool sounding: Tones.playing === modelData.hz
 
         width: root.tileWidth
         height: root.tileHeight
         radius: Theme.corner(10)
-        color: sounding ? Theme.accentSoft : hover.containsMouse ? Theme.hover : Theme.raised
+        color: sounding ? Theme.picked : hover.containsMouse ? Theme.rowHover : Theme.tile
 
         Behavior on color {
           ColorAnimation {
@@ -80,7 +74,7 @@ MorphPanel {
           }
         }
 
-        scale: hover.containsMouse ? 1.04 : 1.0
+        scale: hover.containsMouse && !Skin.island ? 1.04 : 1.0
 
         Behavior on scale {
           NumberAnimation {
@@ -95,6 +89,7 @@ MorphPanel {
           anchors.right: parent.right
           anchors.rightMargin: 8
           anchors.verticalCenter: parent.verticalCenter
+          anchors.verticalCenterOffset: Skin.island ? -5 : 0
           spacing: 1
 
           Text {
@@ -125,6 +120,16 @@ MorphPanel {
           }
         }
 
+        // Dynamic island: the closer the ticks, the higher the tone.
+        TickRow {
+          visible: Skin.island
+          x: 10
+          y: parent.height - 8
+          width: parent.width - 24
+          ticks: 12 + tile.index * 3
+          lit: tile.sounding ? 1 : 0
+        }
+
         MouseArea {
           id: hover
 
@@ -140,7 +145,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 1
-    color: Theme.border
+    color: Theme.rule
   }
 
   // ------------------------------------------------------------------ volume
@@ -176,7 +181,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 1
-    color: Theme.border
+    color: Theme.rule
   }
 
   // ------------------------------------------------------------ focus timer
@@ -263,7 +268,7 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: Tones.active ? 30 : 0
-    radius: Theme.corner(9)
+    radius: Skin.island ? 15 : Theme.corner(9)
     clip: true
     visible: height > 0
 

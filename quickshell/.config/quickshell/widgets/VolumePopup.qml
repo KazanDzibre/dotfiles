@@ -52,15 +52,8 @@ MorphPanel {
   }
 
   // ------------------------------------------------------------------ output
-  Text {
-    renderType: Theme.textRender
-    text: "OUTPUT"
-    font.family: Theme.textFamily
-    font.features: Theme.tabular
-    font.pixelSize: Theme.smallSize
-    font.bold: true
-    font.letterSpacing: 1
-    color: Theme.fgDim
+  PanelTitle {
+    text: "Output"
   }
 
   Item {
@@ -175,19 +168,12 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 1
-    color: Theme.border
+    color: Theme.rule
     visible: root.apps.length > 0
   }
 
-  Text {
-    renderType: Theme.textRender
-    text: "APPS"
-    font.family: Theme.textFamily
-    font.features: Theme.tabular
-    font.pixelSize: Theme.smallSize
-    font.bold: true
-    font.letterSpacing: 1
-    color: Theme.fgDim
+  PanelTitle {
+    text: "Apps"
     visible: root.apps.length > 0
   }
 
@@ -289,18 +275,11 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 1
-    color: Theme.border
+    color: Theme.rule
   }
 
-  Text {
-    renderType: Theme.textRender
-    text: "MICROPHONE"
-    font.family: Theme.textFamily
-    font.features: Theme.tabular
-    font.pixelSize: Theme.smallSize
-    font.bold: true
-    font.letterSpacing: 1
-    color: Theme.fgDim
+  PanelTitle {
+    text: "Microphone"
   }
 
   Row {
@@ -357,19 +336,12 @@ MorphPanel {
   Rectangle {
     width: parent.width
     height: 1
-    color: Theme.border
+    color: Theme.rule
     visible: root.sinks.length > 1
   }
 
-  Text {
-    renderType: Theme.textRender
-    text: "PLAY THROUGH"
-    font.family: Theme.textFamily
-    font.features: Theme.tabular
-    font.pixelSize: Theme.smallSize
-    font.bold: true
-    font.letterSpacing: 1
-    color: Theme.fgDim
+  PanelTitle {
+    text: "Play through"
     visible: root.sinks.length > 1
   }
 
