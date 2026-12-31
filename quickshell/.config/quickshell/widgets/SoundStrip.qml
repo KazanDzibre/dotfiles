@@ -9,6 +9,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 import qs
 
@@ -25,17 +26,79 @@ MorphPanel {
   readonly property var sink: Pipewire.defaultAudioSink
   readonly property var source: Pipewire.defaultAudioSource
 
-  // Without pactl to say what is plugged in, everything there is.
-  readonly property var outputs: Mixer.outputs.length > 0 ? Mixer.outputs : Mixer.sinks.map(n => ({
-        name: n.name,
+  // Everything to play through: what is there, then the paired headphones and
+  // speakers that are not connected yet. Without pactl to say what is plugged in,
+  // every output counts as there.
+  readonly property var ready: Mixer.plugged.length > 0 ? Mixer.sinks.filter(n => Mixer.plugged.includes(n.name)) : Mixer.sinks
+  readonly property var asleep: !Links.btOn || !Bluetooth.devices ? [] : Array.from(Bluetooth.devices.values).filter(d => (d.paired || d.bonded) && (d.icon ?? "").startsWith("audio") && !root.sinkOf(d.address))
+  readonly property var choices: ready.map(n => ({
+        id: n.name,
         label: Mixer.outputLabel(n),
-        glyph: Mixer.outputGlyph(n)
-      }))
+        glyph: Mixer.outputGlyph(n),
+        note: root.sink?.name === n.name ? "In use" : "",
+        current: root.sink?.name === n.name
+      })).concat(asleep.map(d => ({
+          id: d.address,
+          label: d.deviceName || d.name || d.address,
+          glyph: Icons.forBluetoothDevice(d.icon),
+          note: root.waitingFor === d.address ? "Connecting…" : root.failed === d.address ? "Not reachable" : "Connect",
+          current: false
+        })))
+  readonly property int unplugged: Mixer.sinks.length - ready.length
 
-  function playThrough(name) {
-    const node = Mixer.sinks.find(n => n.name === name);
-    if (node)
+  // Headphones on their way: once their output appears, it is the one to use.
+  property string waitingFor: ""
+  property string failed: ""
+
+  function sinkOf(address) {
+    return Mixer.sinks.find(n => n.name.startsWith("bluez") && n.name.includes(address.replace(/:/g, "_"))) ?? null;
+  }
+
+  function choose(id) {
+    root.failed = "";
+    const node = Mixer.sinks.find(n => n.name === id);
+    if (node) {
+      root.waitingFor = "";
       Pipewire.preferredDefaultAudioSink = node;
+      return;
+    }
+    const device = root.asleep.find(d => d.address === id);
+    if (!device || root.waitingFor === id)
+      return;
+    root.waitingFor = id;
+    giveUp.restart();
+    if (!device.connected)
+      device.connect();
+  }
+
+  Timer {
+    id: giveUp
+    interval: 15000
+    onTriggered: {
+      root.failed = root.waitingFor;
+      root.waitingFor = "";
+    }
+  }
+
+  // Outputs come and go: headphones connect, a cable goes in.
+  Connections {
+    target: Mixer
+    function onSinksChanged() {
+      if (root.opened)
+        Mixer.lookUp();
+      const node = root.waitingFor ? root.sinkOf(root.waitingFor) : null;
+      if (node) {
+        giveUp.stop();
+        root.waitingFor = "";
+        Pipewire.preferredDefaultAudioSink = node;
+      }
+    }
+  }
+  Timer {
+    interval: 2500
+    repeat: true
+    running: root.opened
+    onTriggered: Mixer.lookUp()
   }
 
   Connections {
@@ -276,39 +339,67 @@ MorphPanel {
         font.pixelSize: 13
       }
 
-      Repeater {
-        model: root.outputs.slice(0, 4)
+      // More than fit: scroll.
+      ListView {
+        width: root.listWidth
+        height: Math.min(contentHeight, 104 - (idle.visible ? 24 : 0))
+        clip: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        model: root.choices.length
 
         delegate: Item {
           id: out
-          required property var modelData
-          readonly property bool current: root.sink?.name === modelData.name
+          required property int index
+          readonly property var about: root.choices[index] ?? ({})
+          readonly property bool current: about.current ?? false
 
           width: root.listWidth
           height: 26
 
           GlyphSwap {
             anchors.verticalCenter: parent.verticalCenter
-            text: out.modelData.glyph
+            text: out.about.glyph ?? ""
             font.pixelSize: 17
             filled: out.current
             color: out.current ? Theme.accent : outArea.containsMouse ? Theme.fg : Theme.fgDim
           }
           Label {
             x: 27
-            width: parent.width - x
+            width: parent.width - x - outNote.width - 8
             anchors.verticalCenter: parent.verticalCenter
-            text: out.modelData.label
+            text: out.about.label ?? ""
             color: out.current || outArea.containsMouse ? Theme.fg : Theme.fgDim
+          }
+          Label {
+            id: outNote
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: out.about.note || (outArea.containsMouse ? "Use" : "")
+            font.pixelSize: 11
+            font.weight: Font.Medium
+            color: out.current || outArea.containsMouse ? Theme.accent : Theme.fgDim
           }
           MouseArea {
             id: outArea
             anchors.fill: parent
+            enabled: !out.current
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.playThrough(out.modelData.name)
+            onClicked: root.choose(out.about.id)
           }
         }
+      }
+
+      Label {
+        id: idle
+        visible: root.unplugged > 0
+        width: root.listWidth
+        height: 24
+        verticalAlignment: Text.AlignVCenter
+        text: root.unplugged + " more with nothing plugged in"
+        font.pixelSize: 11
+        font.weight: Font.Medium
+        color: Theme.fgDim
       }
     }
   }
