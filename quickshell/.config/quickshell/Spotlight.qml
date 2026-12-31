@@ -585,12 +585,13 @@ Singleton {
 
   // Enter on a GIF: download it and copy it as a file, so pasting into a chat
   // sends the animation itself instead of a link. Kept (the last 20) in
-  // Pictures/GIFs, as the paste reads the file only when it happens:
+  // Pictures/GIFs/Copied, as the paste reads the file only when it happens: a
+  // folder of their own, so clearing out old ones never touches your GIFs, and
   // not in a hidden folder, which snap apps such as Teams aren't allowed to read.
   function copyGif(item) {
     const name = (item.title || "gif").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).toLowerCase() || "gif";
     gifFetch.title = item.title || "GIF";
-    gifFetch.command = ["sh", "-c", 'dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GIFs"; f="$dir/$1.gif"; mkdir -p "$dir" && ' + //
+    gifFetch.command = ["sh", "-c", 'dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GIFs/Copied"; f="$dir/$1.gif"; mkdir -p "$dir" && ' + //
       'curl -fsSL --max-time 30 -o "$f.part" "$2" && mv -f "$f.part" "$f" || { rm -f "$f.part"; exit 1; }; ' + //
       'printf "file://%s\\n" "$f" | wl-copy -t text/uri-list; ' + //
       'ls -1t "$dir"/*.gif | tail -n +21 | while read -r old; do rm -f "$old"; done; printf "%s" "$f"', //
