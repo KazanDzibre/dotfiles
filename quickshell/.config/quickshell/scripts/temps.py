@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Temperature sensors for the system panel.
+"""Temperature sensors and fans for the system panel.
 
 Reads hwmon directly instead of shelling out to `sensors`, so there is no
 lm-sensors dependency and no output format to parse.
@@ -156,7 +156,35 @@ def collect():
     # CPU. Present them in the order they matter instead.
     rank = {"cpu": 0, "gpu": 1, "nvme": 2, "disk": 3, "battery": 4, "board": 5}
     sensors.sort(key=lambda s: (rank.get(s["key"].rstrip("0123456789"), 9), s["label"]))
-    return {"sensors": sensors}
+    return {"sensors": sensors, "fans": fans()}
+
+
+def number(path):
+    try:
+        return int(read(path) or "")
+    except ValueError:
+        return None
+
+
+# The fastest each fan has been seen to turn, for drivers that don't say.
+_FASTEST = {}
+
+
+def fans():
+    """Every fan's speed and top speed. Two drivers can report the same fans (a
+    Dell has dell_smm and dell_ddv); the one that knows the top speed wins."""
+    known, guessed = [], []
+    for path in sorted(glob.glob(f"{HWMON}/hwmon*/fan*_input")):
+        rpm = number(path)
+        if rpm is None or rpm < 0 or rpm > 20000:
+            continue
+        top = number(path.replace("_input", "_max"))
+        if top:
+            known.append({"rpm": rpm, "max": top})
+        else:
+            _FASTEST[path] = max(_FASTEST.get(path, 5000), rpm)
+            guessed.append({"rpm": rpm, "max": _FASTEST[path]})
+    return known or guessed
 
 
 def board_is_distinct(board, sensors):

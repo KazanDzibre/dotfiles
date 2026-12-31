@@ -47,6 +47,12 @@ Scope {
           width: 260 + Math.max(260, island.rightReach + 8)
           height: bar.height
         }
+        // Dynamic island: all but the drawer in the corner.
+        Region {
+          x: Math.floor(bar.width - system.reach)
+          width: Math.ceil(system.reach)
+          height: system.tall
+        }
       }
       color: "transparent"
 
@@ -124,10 +130,11 @@ Scope {
           visible: Skin.cream
           flushRight: true
           x: bar.width - width
-          width: bar.width - rightRow.x + 8
+          width: Math.max(bar.width - rightRow.x + 8, system.taken)
           height: Theme.creamLine + (Theme.creamTab - Theme.creamLine) * Skin.drop
 
           Behavior on width {
+            enabled: !system.moving
             NumberAnimation {
               duration: 220
               easing.type: Easing.OutCubic
@@ -140,7 +147,7 @@ Scope {
       BarMist {
         screen: bar.screen
         leftEnd: leftRow.x + leftRow.width
-        rightStart: rightRow.x
+        rightStart: Math.min(rightRow.x, bar.width - system.taken)
       }
 
       // ---------------------------------------------------------------- left
@@ -238,7 +245,7 @@ Scope {
       // --------------------------------------------------------------- right
       Row {
         id: rightRow
-        opacity: Skin.island ? 0 : 1
+        opacity: Skin.island ? 0 : 1 - Math.min(1, system.k * 4)
         anchors.right: parent.right
         anchors.rightMargin: Theme.margin
         anchors.verticalCenter: parent.verticalCenter
@@ -308,6 +315,16 @@ Scope {
             anchors.verticalCenter: parent.verticalCenter
           }
         }
+      }
+
+      // The system's dials, in a drawer in the corner. After the row, to lie over it.
+      SystemDrawer {
+        id: system
+        anchors.top: parent.top
+        anchors.right: parent.right
+        screenWidth: bar.width
+        islandReach: island.rightReach
+        blocked: !Skin.island && (status.panelOut || skinPicker.visible)
       }
 
       Component {

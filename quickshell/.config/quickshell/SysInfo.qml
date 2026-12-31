@@ -57,6 +57,10 @@ Singleton {
     return 0;
   }
 
+  // The busiest fan, against its own top speed. Also from scripts/temps.py.
+  property real fan: 0
+  property bool hasFans: false
+
   // The sensor closest to its own trip point, and that distance as a 0..1 load
   // so a bar or a tint can be driven off it the way CPU/memory/disk are.
   readonly property var hottest: {
@@ -96,6 +100,9 @@ Singleton {
     try {
       const payload = JSON.parse(line);
       root.temps = payload.sensors ?? [];
+      const fans = payload.fans ?? [];
+      root.hasFans = fans.length > 0;
+      root.fan = Math.max(0, ...fans.map(f => Math.min(1, f.rpm / f.max)));
     } catch (e) {
       // A partial line is not worth a warning; the next one is 5s away.
     }

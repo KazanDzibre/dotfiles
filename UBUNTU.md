@@ -110,3 +110,11 @@ Mod+A (hold, or tap): every app making sound as a drop of the island
 `sound` submap it needs, written but not tried on Ubuntu: check
 `hyprctl configerrors`, and that Mod shortcuts work again after letting go.
 Moving an app to another output needs `pactl` (pulseaudio-utils).
+
+## System drawer
+
+Push the pointer into the top right corner: CPU, RAM, TEMP, FAN, DISK and NET as
+dials (`widgets/SystemDrawer.qml`, placed in `Bar.qml`), in every skin. It took the
+place of the System button in Apps & tools. Fan speeds come from
+`scripts/temps.py`; with no fan sensor that dial is left out. Not tried on Ubuntu:
+run `python3 scripts/temps.py` and look for `fans`.

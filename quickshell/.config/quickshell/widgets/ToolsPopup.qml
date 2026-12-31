@@ -203,12 +203,6 @@ MorphPanel {
     }
 
     Launcher {
-      glyph: Icons.chip
-      label: "System"
-      onActivated: root.request("system")
-    }
-
-    Launcher {
       glyph: Icons.updates
       label: "Updates"
       badge: Updates.count
