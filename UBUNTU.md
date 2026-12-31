@@ -101,14 +101,19 @@ Dragging a file onto the island brings out drops (Shelf, Phone, Shrink, JPG or
 GIF, Zip, Trash): `FileActions.qml`, `widgets/DropActions.qml` and
 `scripts/file_action.py`. The script needs `ffmpeg`/`ffprobe` and ImageMagick
 (`magick`, or the older `convert`). Check they are there; ask before installing.
-Not tried on Ubuntu yet.
+On Ubuntu all are installed, and the script's shrink, jpg, gif and zip work
+(run by hand on test files; trash not tried, it would use the real trash).
 
 ## Sound drops
 
 Mod+A (hold, or tap): every app making sound as a drop of the island
 (`Mixer.qml`, `widgets/SoundDrops.qml`). `hyprland.conf` has the key and the
-`sound` submap it needs, written but not tried on Ubuntu: check
-`hyprctl configerrors`, and that Mod shortcuts work again after letting go.
+`sound` submap it needs. On Ubuntu the config has no errors and `pactl` is
+there. Don't test the key with `hyprctl dispatch global quickshell:soundDrops`:
+it presses without letting go, which leaves Hyprland in the `sound` submap with
+the Mod shortcuts off until the drops close (Mixer.hide resets it) or
+`hyprctl dispatch submap reset`. A new QML file needs a touch of an existing one
+before Quickshell sees it.
 Moving an app to another output needs `pactl` (pulseaudio-utils).
 
 ## System drawer

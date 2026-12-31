@@ -358,7 +358,7 @@ Singleton {
           example: example,
           points: 0
         });
-    return [root.commandItem(root.commands[1], 0), root.commandItem(root.commands[0], 0), hint("note call the bank", "Save a quick note · note at 15:00 … reminds you", "note "), hint("?how do I…", "Ask the AI anything", "?"), hint("200 + 15%", "Sums, copied with Enter", "200 + 15%"), hint("time in tokyo", "Also 5 km to mi, days until…", "time in tokyo"), hint(":fire", "Find an emoji · Enter copies it", ":"), hint("gif cats", "Search GIFs · Enter copies the link", "gif "), hint("kill chrome", "Heaviest programs · Enter quits one", "kill ")];
+    return [root.commandItem(root.commands[1], 0), root.commandItem(root.commands[0], 0), hint("note call the bank", "Save a quick note · note at 15:00 … reminds you", "note "), hint("?how do I…", "Ask the AI anything", "?"), hint("200 + 15%", "Sums, copied with Enter", "200 + 15%"), hint("time in tokyo", "Also 5 km to mi, days until…", "time in tokyo"), hint(":fire", "Find an emoji · Enter copies it", ":"), hint("gif cats", "Search GIFs · Enter copies the GIF", "gif "), hint("kill chrome", "Heaviest programs · Enter quits one", "kill ")];
   }
 
   // ------------------------------------------------------------------ emoji
@@ -583,6 +583,36 @@ Singleton {
         }));
   }
 
+  // Enter on a GIF: download it and copy it as a file, so pasting into a chat
+  // sends the animation itself instead of a link. Kept (the last 20) in
+  // Pictures/GIFs, as the paste reads the file only when it happens:
+  // not in a hidden folder, which snap apps such as Teams aren't allowed to read.
+  function copyGif(item) {
+    const name = (item.title || "gif").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).toLowerCase() || "gif";
+    gifFetch.title = item.title || "GIF";
+    gifFetch.command = ["sh", "-c", 'dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GIFs"; f="$dir/$1.gif"; mkdir -p "$dir" && ' + //
+      'curl -fsSL --max-time 30 -o "$f.part" "$2" && mv -f "$f.part" "$f" || { rm -f "$f.part"; exit 1; }; ' + //
+      'printf "file://%s\\n" "$f" | wl-copy -t text/uri-list; ' + //
+      'ls -1t "$dir"/*.gif | tail -n +21 | while read -r old; do rm -f "$old"; done; printf "%s" "$f"', //
+      "sh", name, item.value];
+    gifFetch.running = true;
+    Moments.toast(Icons.copy, "Fetching GIF…", "GIF", true, 1500);
+  }
+
+  Process {
+    id: gifFetch
+    property string title: ""
+    // The script prints where the GIF went, and nothing if it failed.
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (text.trim().length > 0)
+          Moments.toast(Icons.copy, gifFetch.title, "GIF COPIED", true, 2200);
+        else
+          Moments.toast(Icons.copy, "Couldn't download the GIF", "GIF", false, 2500);
+      }
+    }
+  }
+
   function gifNote(title, sub) {
     return {
       kind: "hint",
@@ -759,6 +789,8 @@ Singleton {
       Procs.quit(item);
       break;
     case "gif":
+      root.copyGif(item);
+      break;
     case "emoji":
       if (item.kind === "emoji")
         root.rememberEmoji(item.value);
