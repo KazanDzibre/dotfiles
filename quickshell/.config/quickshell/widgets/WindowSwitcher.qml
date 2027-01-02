@@ -403,7 +403,8 @@ MorphPanel {
             visible: tile.iconUrl !== ""
             source: tile.iconUrl
             implicitSize: 15
-            asynchronous: true
+            // Not asynchronous: the icon library isn't safe to use from two threads,
+            // and crashed the shell when both loaded at once.
           }
 
           Text {

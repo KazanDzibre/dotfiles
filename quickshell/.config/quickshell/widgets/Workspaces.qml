@@ -34,6 +34,9 @@ Item {
   // on the screen; the island's window doesn't start at its left edge).
   property real windowLeft: 0
 
+  // Dynamic island: a card is open in the pill, so no previews.
+  property bool cardOut: false
+
   // `var`, not HyprlandMonitor: that type is exported from the private
   // Quickshell.Hyprland._Ipc module, and naming a type QML cannot resolve
   // fails the whole shell, not just this widget.
@@ -320,7 +323,7 @@ Item {
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onEntered: preview.showFor(slot.modelData, slot, root.windowLeft)
-          onExited: preview.hideSoon()
+          onExited: preview.hideSoon(slot)
           onClicked: {
             preview.hideNow();
             root.focusWorkspace(slot.modelData);
@@ -427,6 +430,7 @@ Item {
 
   WorkspacePreview {
     id: preview
+    busy: root.cardOut
     barScreen: root.barScreen
     onChosen: ws => root.focusWorkspace(ws)
   }

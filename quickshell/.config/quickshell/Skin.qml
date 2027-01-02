@@ -117,7 +117,7 @@ Singleton {
   }
 
   // Dynamic island: how wide the pill is at rest on each screen, by name. Set by
-  // DynamicIsland.qml; the panels grow out from under its ends (MorphPanel.qml).
+  // DynamicIsland.qml; with what sits beside it. What grows out of it is at least that wide.
   property var homeWidths: ({})
 
   function setHomeWidth(screenName, w) {
@@ -126,6 +126,25 @@ Singleton {
     const all = Object.assign({}, root.homeWidths);
     all[screenName] = w;
     root.homeWidths = all;
+  }
+
+  // Dynamic island: what has grown out of the pill on each screen, by name: a
+  // panel (MorphPanel.qml) or a workspace's preview (WorkspacePreview.qml). They
+  // only hold the contents; the island itself grows round them, to their
+  // shapeWidth and shapeHeight (DynamicIsland.qml).
+  property var grown: ({})
+
+  function setGrown(screenName, item) {
+    if ((root.grown[screenName] ?? null) === item)
+      return;
+    const all = Object.assign({}, root.grown);
+    all[screenName] = item;
+    root.grown = all;
+  }
+  // Only if it is still the one: another may have taken over.
+  function endGrown(screenName, item) {
+    if (root.grown[screenName] === item)
+      root.setGrown(screenName, null);
   }
 
   // Cream's finish, remembered on its own so it survives trying other skins.

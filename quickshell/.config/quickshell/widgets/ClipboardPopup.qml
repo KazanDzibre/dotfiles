@@ -6,7 +6,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 360
+  cardWidth: wide(360)
   align: "right"
   grabKeyboard: true
 

@@ -14,9 +14,11 @@
 // Placed at the top-right of its screen: the pill is assumed to be the bar's
 // right-most island.
 //
-// Dynamic island skin: there the panel is a drop like the island's own cards. It
-// comes out from under the middle of the pill, on a neck of liquid that thins
-// and snaps, and hangs centred below it.
+// Dynamic island skin: there the pill itself grows round the panel, as round the
+// island's own cards. This window holds only the contents, and says how big they
+// are (Skin.grown); DynamicIsland.qml draws the black they sit on. Over a
+// fullscreen window there is no pill, and the panel is a card of its own, on a
+// neck of liquid that thins and snaps.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -70,6 +72,20 @@ PanelWindow {
   property real manualOpacity: 1
   property bool leaving: false
   property var leaveThen: null
+
+  // Dynamic island: part of the pill (see the top).
+  readonly property bool merged: Skin.island && !(Hyprland.monitorFor(root.screen)?.activeWorkspace?.hasFullscreen ?? false)
+  readonly property string screenName: root.screen?.name ?? ""
+  readonly property real tabWidth: Skin.homeWidths[screenName] ?? 300
+  // A panel this wide, or as wide as the pill it is part of.
+  function wide(w) {
+    return root.merged ? Math.max(w, Math.min(root.tabWidth, 460)) : w;
+  }
+  // Takes over from whatever else is out of the pill, at that one's size. Not
+  // the same as coming back to this panel from a deeper one.
+  property bool takingOver: false
+  // Not one that only shows while the pointer rests somewhere.
+  readonly property bool passing: false
 
   // Normal open/close: content fades with the shape.
   property real autoOpacity: opened ? 1 : 0
@@ -205,11 +221,11 @@ PanelWindow {
   // What the shape folds back to. Centred, that is nothing at all, just inside
   // the pill's bottom edge: this window is above the pill, so anything higher
   // would cover the pill's face.
-  readonly property real closedWidth: centred ? 150 : pillWidth
+  readonly property real closedWidth: merged ? Math.min(cardWidth, tabWidth) : centred ? 150 : pillWidth
   readonly property real closedHeight: centred ? 0 : pillHeight
   // The content holds still in the middle while the shape opens around it.
   readonly property real contentShift: centred ? (shape.width - cardWidth) / 2 : 0
-  readonly property real closedTop: centred ? homeBottom - 1 : pillTop
+  readonly property real closedTop: merged ? Theme.growTop : centred ? homeBottom - 1 : pillTop
 
   // The liquid between the pill and the drop, as in DynamicIsland.qml.
   property real tether: 0
@@ -222,13 +238,21 @@ PanelWindow {
     easing.type: Easing.InQuad
   }
 
-  readonly property real openTop: Skin.island ? Theme.dropTop : root.pillTop
+  readonly property real openTop: merged ? Theme.growTop : Skin.island ? Theme.dropTop : root.pillTop
   readonly property real pillTop: (Theme.barHeight - Theme.islandHeight) / 2
 
   function toggle() {
     opened ? close() : open();
   }
   function open() {
+    const other = root.merged && !root.opened ? Skin.grown[root.screenName] ?? null : null;
+    if (other && other !== root && other.shapeHeight > 20) {
+      root.takingOver = true;
+      root.enterFrom(other.shapeWidth, other.shapeHeight, 1);
+      root.takingOver = false;
+      other.close();
+      return;
+    }
     root.opened = true;
   }
   function close() {
@@ -303,6 +327,13 @@ PanelWindow {
     }
   }
 
+  onOutChanged: {
+    if (root.merged && root.out)
+      Skin.setGrown(root.screenName, root);
+    else
+      Skin.endGrown(root.screenName, root);
+  }
+
   // A Connections block, not onOpenedChanged: panels deriving from this
   // define their own handler, which would replace ours.
   Connections {
@@ -310,11 +341,14 @@ PanelWindow {
     function onOpenedChanged() {
       // Not when one panel hands over to the next: nothing leaves the pill.
       tetherAnim.stop();
-      root.tether = root.centred && !root.snap ? (root.opened ? 1 : 0.7) : 0;
+      root.tether = root.centred && !root.merged && !root.snap ? (root.opened ? 1 : 0.7) : 0;
       if (root.tether > 0)
         tetherAnim.start();
       if (root.opened) {
         root.out = true;
+        // Opened again while still on its way back, and another was out since.
+        if (root.merged)
+          Skin.setGrown(root.screenName, root);
         armGrab.attempts = 0;
         armGrab.restart();
       } else {
@@ -331,7 +365,7 @@ PanelWindow {
   Halo {
     target: shape
     shadow: true
-    visible: !Skin.neon && !Skin.mist
+    visible: !Skin.neon && !Skin.mist && !root.merged
   }
 
   // Mist: fog gathering behind the content instead of a pane. Beside the
@@ -368,14 +402,14 @@ PanelWindow {
     radius: Skin.neon ? 0 : Math.max(0, Math.min(height / 2, 22))
     clip: true
 
-    color: Skin.neon || Skin.mist || Skin.cream ? "transparent" : Theme.glassPanel
-    border.width: Skin.neon || Skin.mist || Skin.cream ? 0 : 1
+    color: Skin.neon || Skin.mist || Skin.cream || root.merged ? "transparent" : Theme.glassPanel
+    border.width: Skin.neon || Skin.mist || Skin.cream || root.merged ? 0 : 1
     // Light mode: a thin dark line outside and a bright one just inside, the
     // two faces of a pane's edge, so it shows over white pages as well.
     border.color: Theme.isLight ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
 
     Rectangle {
-      visible: Theme.isLight && !Skin.neon && !Skin.creamy
+      visible: Theme.isLight && !Skin.neon && !Skin.creamy && !root.merged
       anchors.fill: parent
       anchors.margins: 1
       radius: Math.max(0, parent.radius - 1)
@@ -409,7 +443,7 @@ PanelWindow {
 
     // Only drawn while open or on the way back; at rest the bar's pill shows.
     visible: root.opened || (root.out && !folded)
-    readonly property bool folded: width <= root.closedWidth + 0.5 && height <= root.closedHeight + 0.5
+    readonly property bool folded: (root.merged || width <= root.closedWidth + 0.5) && height <= root.closedHeight + 0.5
     onFoldedChanged: {
       if (folded && !root.opened)
         root.out = false;
@@ -425,10 +459,16 @@ PanelWindow {
     }
     Behavior on width {
       enabled: root.moving
-      NumberAnimation {
-        duration: root.morphMs
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: root.shapeCurve
+      SequentialAnimation {
+        // The island starts down before it widens.
+        PauseAnimation {
+          duration: root.merged && shape.height < 20 ? 60 : 0
+        }
+        NumberAnimation {
+          duration: root.morphMs
+          easing.type: Easing.BezierSpline
+          easing.bezierCurve: root.shapeCurve
+        }
       }
     }
     Behavior on height {
@@ -537,10 +577,14 @@ PanelWindow {
       // Fades out quickly on close so the shrinking shape is clean; while
       // moving between panels the slide drives it instead.
       opacity: root.manual ? root.manualOpacity : root.autoOpacity
+      // Settles into place as the island opens round it.
+      transform: Translate {
+        y: root.merged && !root.manual ? -14 * (1 - root.autoOpacity) : 0
+      }
     }
   }
   LiquidNeck {
-    visible: root.centred && shape.visible && waist > 0.02
+    visible: root.centred && !root.merged && shape.visible && waist > 0.02
     sideways: false
     readonly property real gap: shape.y - root.homeBottom
     x: root.width / 2 - half

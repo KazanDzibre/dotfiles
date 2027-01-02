@@ -7,7 +7,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: Skin.island ? 360 : 290
+  cardWidth: wide(Skin.island ? 360 : 290)
   align: "right"
 
   function gb(value) {

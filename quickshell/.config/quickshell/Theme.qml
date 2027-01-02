@@ -240,10 +240,13 @@ Singleton {
   readonly property int creamTab: 32
 
   // --------------------------------------------------- dynamic island skin
-  // The island's own black, or cream, for everything: the panels are drops of it.
+  // The island's own black, or cream, for everything: the panels are part of it.
   readonly property color islandBody: Skin.creamy ? cream : "#050403"
-  // How far under the screen's top edge a drop hangs once it has pinched off.
+  // How far under the screen's top edge something hangs that is apart from it.
   readonly property int dropTop: 39
+  // Where the contents start when the island itself grows round them, just
+  // inside the pill's bottom edge.
+  readonly property int growTop: 30
   // The centre island: how tall it is at rest, and where its top edge sits.
   // In the Dynamic island skin it is centred in what shows of the tab, which
   // runs from the screen edge to its border (2px, TabRim); elsewhere in the bar.

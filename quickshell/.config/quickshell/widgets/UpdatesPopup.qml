@@ -7,7 +7,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 340
+  cardWidth: wide(340)
   align: "right"
 
   // Repo first, then AUR, flattened into one list so a single Repeater can

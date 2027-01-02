@@ -13,7 +13,7 @@ MorphPanel {
   readonly property int tileWidth: Math.floor((cardWidth - 28 - tileSpacing * (columns - 1)) / columns)
   readonly property int tileHeight: Skin.island ? 48 : 40
 
-  cardWidth: 300
+  cardWidth: wide(300)
   align: "center"
 
   // ------------------------------------------------------------------ header

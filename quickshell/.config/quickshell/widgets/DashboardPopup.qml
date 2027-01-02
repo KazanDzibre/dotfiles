@@ -15,7 +15,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 400
+  cardWidth: wide(400)
   contentSpacing: 12
   align: "right"
 

@@ -10,7 +10,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 310
+  cardWidth: wide(310)
   align: "right"
 
   readonly property var sink: Pipewire.defaultAudioSink

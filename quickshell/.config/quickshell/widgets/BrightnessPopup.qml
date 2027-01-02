@@ -6,7 +6,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 300
+  cardWidth: wide(300)
   align: "center"
 
   // The warmth slider runs neutral -> warm left to right, so dragging right

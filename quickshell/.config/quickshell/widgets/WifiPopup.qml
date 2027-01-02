@@ -10,7 +10,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 320
+  cardWidth: wide(320)
   align: "right"
 
   readonly property var wifiDevice: {

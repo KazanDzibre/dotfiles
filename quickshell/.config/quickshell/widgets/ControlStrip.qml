@@ -97,7 +97,7 @@ MorphPanel {
       session.armed = "";
       session.hovered = "";
       again.armed = false;
-      if (root.opened && !root.useStart) {
+      if (root.opened && (!root.useStart || root.takingOver)) {
         root.still = true;
         root.pane = -1;
         root.still = false;

@@ -6,7 +6,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 350
+  cardWidth: wide(350)
   align: "right"
 
   // ------------------------------------------------------------------ header

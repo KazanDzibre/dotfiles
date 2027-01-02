@@ -10,7 +10,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 290
+  cardWidth: wide(290)
   align: "center"
 
   Connections {

@@ -17,8 +17,9 @@
 // In the Dynamic island skin (Skin.island) there is no bar: a pill of its own
 // (`home`, near the end) holds the workspaces, clock and status, hanging from
 // the top edge of the screen; whatever is live sits beside them on the
-// same tab. This island rests behind it, and a card is a drop that pinches off
-// its underside.
+// same tab. This island rests behind it. A card, a panel or a workspace's preview
+// is the tab itself grown down and wider around it: one piece, the workspaces and
+// the status moving out to its new ends.
 //
 // Alongside it: a round bubble for the focus timer when music already has the
 // island, and a breathing dot while keep awake is on.
@@ -43,7 +44,7 @@ PanelWindow {
   // stays centred and the bubbles only ever extend to its right.
   implicitWidth: Skin.island ? Math.min(1500, screen ? screen.width : 1500) : 840
   // Tall enough for the biggest card; only the island itself takes input.
-  implicitHeight: Skin.island ? 520 : 480
+  implicitHeight: Skin.island ? 800 : 480
   exclusionMode: ExclusionMode.Ignore
   color: "transparent"
 
@@ -61,12 +62,12 @@ PanelWindow {
     width: root.termAside ? 0 : hit.width
     height: hit.height
 
-    // Dynamic island: the drop hanging below the pill.
+    // Dynamic island: the card below the pill, and the pill as wide as it.
     Region {
-      x: Math.round((root.width - root.targetIslandWidth) / 2) - 4
-      y: Theme.dropTop - 4
-      width: root.dropped && !root.termAside ? root.targetIslandWidth + 8 : 0
-      height: root.dropped && !root.termAside ? root.size[1] + 8 : 0
+      x: Math.round((root.width - root.grownTarget) / 2) - 4
+      y: 0
+      width: root.grownTarget > 0 && !root.termAside ? root.grownTarget + 8 : 0
+      height: root.dropped ? Theme.growTop + root.size[1] + 4 : Theme.creamTab
     }
 
     // Everywhere the drops are, while a file is held over the island.
@@ -93,7 +94,7 @@ PanelWindow {
   signal skinsTapped
   signal titleTapped
 
-  // A card has pinched off and hangs below the pill. The slim messages (volume,
+  // A card is out: the pill has grown round it. The slim messages (volume,
   // a toggle) are the pill itself, and the terminal, the parked window and the
   // quick actions need the island where it always is.
   readonly property bool dropped: Skin.island && !slim && !["term", "park", "quick"].includes(mode)
@@ -112,21 +113,27 @@ PanelWindow {
     onTriggered: root.homeWide = root.homeWideWanted
   }
 
-  // The liquid between the pill and a drop: thick as they part, then gone.
-  property real tether: 0
-  onDroppedChanged: {
-    tetherAnim.stop();
-    root.tether = dropped ? 1 : 0.7;
-    tetherAnim.start();
+  // What else has grown out of the pill here: a panel, or a workspace's preview
+  // (Skin.grown). They draw their contents, this draws what those sit on.
+  readonly property var guest: Skin.island ? Skin.grown[screenName()] ?? null : null
+  readonly property bool guestOpen: guest !== null && guest.opened
+  // One thing at a time: a panel sends a card of ours away, and the other way
+  // round. A preview only covers it for as long as it is looked at.
+  onGuestOpenChanged: {
+    if (guestOpen && !guest.passing)
+      view = "";
   }
-  NumberAnimation {
-    id: tetherAnim
-    target: root
-    property: "tether"
-    to: 0
-    duration: 720
-    easing.type: Easing.InQuad
-  }
+  // How big it has grown, this very frame, and where that is heading (0: as wide
+  // as it always is).
+  readonly property real grownWidth: Skin.island ? Math.max(shape.width, guest ? guest.shapeWidth : 0) : 0
+  readonly property real grownBottom: Math.max(shape.y + shape.height, guest && guest.shapeHeight > 0.5 ? Theme.growTop + guest.shapeHeight : 0)
+  readonly property real grownTarget: !Skin.island ? 0 : guestOpen ? guest.openWidth : dropped ? targetIslandWidth : 0
+  // 0 the pill, 1 something out.
+  readonly property real grownShare: Skin.island ? Math.max(0, Math.min(1, (grownBottom - 34) / 60)) : 0
+  // At rest: from Claude on the left to the last dot on the right.
+  readonly property real tabCalm: Math.round(home.calmWidth + leftReach + rightBubbles + dotsTarget)
+  onTabCalmChanged: Skin.setHomeWidth(screenName(), tabCalm)
+  Component.onCompleted: Skin.setHomeWidth(screenName(), tabCalm)
 
   // The width of what is live beside the pill.
   function dropWidth(key) {
@@ -445,6 +452,8 @@ PanelWindow {
   property string previousView: ""
 
   onViewChanged: {
+    if (view !== "" && guestOpen)
+      guest.close();
     root.cancelPeek();
     if (view !== "" && previousView === "")
       Sounds.play("open");
@@ -599,6 +608,9 @@ PanelWindow {
       return dropTool.say !== "" ? "drop" : "clock";
     if (soundTool.open)
       return soundTool.say !== "" ? "drop" : "clock";
+    // A panel is out of the pill: only what fits on the pill itself.
+    if (guestOpen)
+      return moment && ownSize(moment.kind)[1] === compactH ? moment.kind : "clock";
     if (view === "search")
       return "search";
     if (view === "ask")
@@ -1052,7 +1064,15 @@ PanelWindow {
   // Whether the current mode is one of the slim ones, even while it's peeking.
   readonly property bool slim: sizeFor(mode)[1] === compactH
 
+  // In the Dynamic island skin a card fills the whole width of the tab it is in.
   function sizeFor(m) {
+    const s = root.ownSize(m);
+    if (!Skin.island || s[1] === compactH || ["term", "park", "quick"].includes(m))
+      return s;
+    return [Math.max(s[0], Math.min(root.tabCalm, 460)), s[1]];
+  }
+
+  function ownSize(m) {
     switch (m) {
     case "clock":
       // Behind the Dynamic island's pill, exactly its size.
@@ -1836,7 +1856,7 @@ PanelWindow {
 
   // How far the island and its bubbles reach right of the screen's centre; the
   // bar leaves that much free for clicks (Bar.qml).
-  readonly property real rightReach: targetGroupWidth - targetIslandWidth / 2
+  readonly property real rightReach: Math.max(targetGroupWidth - targetIslandWidth / 2, grownTarget / 2)
 
   // What takes input: the island and its satellites. Sized from where the
   // island is *going*, so the input region changes once per mode rather than
@@ -1894,11 +1914,11 @@ PanelWindow {
   // Soft coloured light under the island while charging or thinking.
   Rectangle {
     id: glowSource
-    x: shape.x
-    y: shape.y
-    width: shape.width
-    height: shape.height
-    radius: shape.radius
+    x: Skin.island ? homeTab.x : shape.x
+    y: Skin.island ? 0 : shape.y
+    width: Skin.island ? homeTab.width : shape.width
+    height: Skin.island ? homeTab.height : shape.height
+    radius: Skin.island ? homeTab.radius : shape.radius
     visible: false
     // Only rendered while it can be seen; otherwise it would redraw on every
     // frame of every morph for nothing.
@@ -1908,6 +1928,7 @@ PanelWindow {
 
   MultiEffect {
     id: glow
+    z: Skin.island ? -52 : 0
     visible: opacity > 0.01
     anchors.fill: glowSource
     source: glowSource
@@ -2004,7 +2025,7 @@ PanelWindow {
       }
       // Gone while the island is the terminal's shape, which has no halo, and
       // while it is part of what hangs from the Dynamic island's line.
-      opacity: root.mode === "term" || (Skin.island && !root.dropped) ? 0 : 1
+      opacity: root.mode === "term" || Skin.island ? 0 : 1
       Behavior on opacity {
         NumberAnimation {
           duration: 200
@@ -2056,15 +2077,18 @@ PanelWindow {
   }
 
   // Dynamic island: one tab under everything, from Claude on the left to the last
-  // of the dots on the right. The slim messages, the quick actions, the terminal
-  // and the parked window hang on it too.
+  // of the dots on the right, grown round whatever is out of it (grownWidth,
+  // grownBottom). The slim messages, the quick actions, the terminal and the
+  // parked window hang on it too.
   HomeTab {
     id: homeTab
     readonly property real end: root.bubblesRight + root.dotsNow
     z: -50
-    follow: ["term", "park", "quick"].includes(root.mode)
-    x: Math.min(pillX, claudeWide.x)
-    width: Math.max(pillX + pillWidth, end) - x
+    follow: true
+    edge: Qt.rgba(1, 1, 1, Skin.creamy || Skin.islandBorder ? 0 : 0.14 * root.grownShare)
+    readonly property real middle: root.width / 2 + root.nudge
+    x: Math.min(pillX, claudeWide.x, root.dropped || root.guest ? middle - root.grownWidth / 2 : pillX)
+    width: Math.max(pillX + pillWidth, end, root.dropped || root.guest ? middle + root.grownWidth / 2 : 0) - x
   }
 
   // A thin accent line that the pill hangs on: in along the screen's top edge out
@@ -2274,23 +2298,23 @@ PanelWindow {
     readonly property real pillWidth: home.width + root.stretch
     x: pillX
     width: pillWidth
-    height: follow ? Math.max(root.tabHeight, shape.y + shape.height + 1 + islandDrop.y) : root.tabHeight
-    radius: follow ? shape.radius : 14
+    height: follow ? Math.max(root.tabHeight, root.grownBottom + 1 + islandDrop.y) : root.tabHeight
+    radius: follow && ["term", "park", "quick"].includes(root.mode) ? shape.radius : 14 + 8 * (follow ? root.grownShare : 0)
   }
 
   Rectangle {
     id: shape
 
     x: (root.width - width) / 2 + root.barShift * root.shiftShare
-    y: root.dropped ? Theme.dropTop : root.mode === "term" ? IslandTerm.top : root.homeY
+    y: root.dropped ? Theme.growTop : root.mode === "term" ? IslandTerm.top : root.homeY
     width: root.size[0] + root.tailTarget
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
-    radius: root.neonCut ? 0 : Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : 30)
-    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" || (Skin.island && root.mode === "weather") ? "#050403" : root.paper && !Skin.island ? "transparent" : root.body
+    radius: root.neonCut ? 0 : Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : Skin.island ? 22 : 30)
+    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" || (Skin.creamy && Skin.island && root.mode === "weather") ? "#050403" : root.paper || Skin.island ? "transparent" : root.body
     border.width: root.neonCut ? 0 : 1
     // No rim while it's the terminal's shape, so the hand-over has no seam.
-    border.color: root.mode === "term" || Skin.cream || (Skin.island && !root.dropped) ? "transparent" : root.rim
+    border.color: root.mode === "term" || Skin.cream || Skin.island ? "transparent" : root.rim
     clip: true
     scale: tapArea.pressed ? 0.96 : 1
     transform: [
@@ -2452,8 +2476,9 @@ PanelWindow {
             return;
           // Not while covering the terminal: the light runs once the island
           // is back on its pill.
-          // Nor in Cream, where the card has no top edge to run along.
-          if (root.mode !== "term" && !Skin.cream && Math.abs(root.size[1] - pointerLight.lastHeight) > 12)
+          // Nor in Cream or the Dynamic island, where the card has no top edge to
+          // run along.
+          if (root.mode !== "term" && !Skin.hanging && Math.abs(root.size[1] - pointerLight.lastHeight) > 12)
             landSweep.restart();
           pointerLight.lastHeight = root.size[1];
         }
@@ -8241,21 +8266,7 @@ PanelWindow {
   }
 
   // ------------------------------------------------- dynamic island: the pill
-  LiquidNeck {
-    visible: Skin.island && waist > 0.02
-    sideways: false
-    readonly property real gap: shape.y - (root.homeY + root.compactH)
-    x: root.width / 2 - half
-    y: root.homeY + root.compactH - 5
-    z: 3
-    width: half * 2
-    height: Math.max(0, gap + 10)
-    half: Math.min(home.width, shape.width) * 0.3
-    waist: root.tether * (1 - Math.max(0, gap) / 26)
-    fill: shape.color
-  }
-
-  // Over the island, so a card comes out from behind it.
+  // Over the island, so a card's contents come out from behind it.
   HomeTab {
     z: 1
     opacity: home.opacity
@@ -8303,15 +8314,15 @@ PanelWindow {
       required property var modelData
       readonly property real d: modelData[0]
       z: -51
-      visible: paperEdge.visible
-      opacity: paperEdge.opacity
+      visible: opacity > 0.01
+      opacity: homeTab.visible ? home.opacity * Math.max(paperEdge.visible ? paperEdge.opacity : 0, root.grownShare) : 0
       x: homeTab.x - d
       y: -20
       width: homeTab.width + d * 2
       height: homeTab.height + 20 + d + 1
       bottomLeftRadius: homeTab.r + d
       bottomRightRadius: homeTab.r + d
-      color: Qt.rgba(Theme.creamInk.r, Theme.creamInk.g, Theme.creamInk.b, modelData[1])
+      color: Skin.creamy ? Qt.rgba(Theme.creamInk.r, Theme.creamInk.g, Theme.creamInk.b, modelData[1]) : Qt.rgba(0, 0, 0, modelData[1] * 1.6)
     }
   }
 
@@ -8321,8 +8332,10 @@ PanelWindow {
     // Where it is heading, without the hover: what the panels line up with.
     readonly property real calmWidth: 26 + homeSpaces.implicitWidth + 14 + homeClock.implicitWidth + 14 + (homeLayout.visible ? homeLayout.width : 0) + homeStatus.implicitWidth
     readonly property real restWidth: Math.round(calmWidth + homeTitle.target + homeDate.target + homeTools.target)
-    onCalmWidthChanged: Skin.setHomeWidth(root.screenName(), Math.round(calmWidth))
-    Component.onCompleted: Skin.setHomeWidth(root.screenName(), Math.round(calmWidth))
+    // Its own width, and what it has been pulled wider by. The slack goes either
+    // side of the clock, so the workspaces and the status ride on the ends.
+    property real ownWidth: root.homeShown ? restWidth : shape.width
+    readonly property real slack: root.homeShown && (root.dropped || root.guest || root.grownShare > 0) ? Math.max(0, root.grownWidth - ownWidth - claudeWide.width - bubbleRow.width - root.dotsNow) : 0
 
     visible: Skin.island && opacity > 0.01
     enabled: root.homeShown
@@ -8332,9 +8345,9 @@ PanelWindow {
     y: root.homeY
     // A slim message is the island behind, in this same spot: keep to its size
     // so one can fade into the other.
-    width: root.homeShown ? restWidth : shape.width
+    width: ownWidth + slack
     height: root.compactH
-    scale: shape.scale
+    scale: root.dropped ? 1 : shape.scale
     transform: [
       Translate {
         x: root.nudge
@@ -8353,7 +8366,7 @@ PanelWindow {
         duration: 180
       }
     }
-    Behavior on width {
+    Behavior on ownWidth {
       enabled: root.homeShown
       NumberAnimation {
         duration: root.morphMs
@@ -8367,7 +8380,7 @@ PanelWindow {
     }
 
     // At rest a click falls through to the island behind, as on every skin.
-    // With a drop out, it calls the drop back in.
+    // With a card out, it calls the card back in.
     MouseArea {
       anchors.fill: parent
       visible: root.dropped
@@ -8389,6 +8402,7 @@ PanelWindow {
 
         Workspaces {
           id: homeSpaces
+          cardOut: root.dropped
           anchors.verticalCenter: parent.verticalCenter
           barScreen: root.screen
           windowLeft: root.screen ? (root.screen.width - root.width) / 2 : 0
@@ -8423,7 +8437,7 @@ PanelWindow {
         }
 
         Item {
-          width: 14
+          width: 14 + home.slack / 2
           height: 1
         }
 
@@ -8491,7 +8505,7 @@ PanelWindow {
         }
 
         Item {
-          width: 14
+          width: 14 + home.slack / 2
           height: 1
         }
 

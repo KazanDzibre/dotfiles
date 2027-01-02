@@ -23,6 +23,8 @@ Shape {
   // With its border on, the Dynamic island runs straight up into the screen
   // edge, with no joints.
   property real fillet: Skin.island && Skin.islandBorder ? 0 : 12
+  // A hairline down the sides and round the bottom.
+  property color edge: "transparent"
   property bool flushLeft: false
   property bool flushRight: false
 
@@ -53,6 +55,22 @@ Shape {
         + ` L ${w} ${h - rr} C ${w} ${h - rr * k} ${w - rr * k} ${h} ${w - rr} ${h}` //
         + ` L ${rl} ${h} C ${rl * k} ${h} 0 ${h - rl * k} 0 ${h - rl}` //
         + ` L 0 ${l + fl} C 0 ${l + fl * k} ${-fl * k} ${l} ${-fl} ${l} Z`;
+      }
+    }
+  }
+
+  ShapePath {
+    fillColor: "transparent"
+    strokeColor: root.edge
+    strokeWidth: root.edge.a > 0 ? 1 : -1
+
+    PathSvg {
+      path: {
+        if (root.edge.a === 0)
+          return "";
+        const w = root.width, h = Math.max(root.height, root.line), l = root.line, r = root.r, f = root.f, k = 0.4477;
+        return `M ${-f} ${l} C ${-f * k} ${l} 0 ${l + f * k} 0 ${l + f} L 0 ${h - r} C 0 ${h - r * k} ${r * k} ${h} ${r} ${h}` //
+        + ` L ${w - r} ${h} C ${w - r * k} ${h} ${w} ${h - r * k} ${w} ${h - r} L ${w} ${l + f} C ${w} ${l + f * k} ${w + f * k} ${l} ${w + f} ${l}`;
       }
     }
   }
