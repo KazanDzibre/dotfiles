@@ -11,8 +11,8 @@ import sys
 import time
 
 
-def caps_on():
-    for path in glob.glob("/sys/class/leds/*capslock/brightness"):
+def caps_on(paths):
+    for path in paths:
         try:
             with open(path) as f:
                 if int(f.read().strip() or 0) > 0:
@@ -24,8 +24,12 @@ def caps_on():
 
 def main():
     last = None
+    paths, looked = [], -60
     while True:
-        now = caps_on()
+        # A keyboard plugged in later turns up within a few seconds.
+        if time.monotonic() - looked > 5:
+            paths, looked = glob.glob("/sys/class/leds/*capslock/brightness"), time.monotonic()
+        now = caps_on(paths)
         if now != last:
             print("1" if now else "0", flush=True)
             last = now

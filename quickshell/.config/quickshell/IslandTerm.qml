@@ -18,8 +18,11 @@ pragma Singleton
 // While it's open, a click anywhere else puts it away (the catcher below),
 // and so does switching workspace.
 //
-// The size and spot must match the island-term window rule in hyprland.lua
-// and hyprland.conf: 720x430, its top edge on the island's top edge.
+// The size must match the island-term window rule in hyprland.lua and
+// hyprland.conf: 720x430. The spot is set here each time it opens (the rule's is
+// pushed down out of the bar's reserved space, and knows nothing of the skin).
+// In the Dynamic island skin the island doesn't step aside: its top row stays,
+// and the terminal is the body hanging from it.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -31,7 +34,8 @@ Singleton {
 
   readonly property int width: 720
   readonly property int height: 430
-  readonly property int top: 3
+  // Under the Dynamic island's row; anywhere else where the island's own top is.
+  readonly property int top: Skin.island ? 34 : 3
   readonly property int radius: 22
 
   // The island is grown into the terminal's rectangle.
@@ -84,6 +88,10 @@ Singleton {
     onTriggered: {
       const ws = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1;
       root.moveWindow(ws);
+      const m = Hyprland.focusedMonitor;
+      const x = Math.round((m?.x ?? 0) + ((m ? m.width / (m.scale || 1) : 1280) - root.width) / 2), y = (m?.y ?? 0) + root.top;
+      const win = "address:" + root.address;
+      HyprCompat.dispatch("movewindowpixel exact " + x + " " + y + "," + win, "hl.dsp.window.move({ x = " + x + ", y = " + y + ", window = \"" + win + "\" })");
       HyprCompat.dispatch("focuswindow address:" + root.address, "hl.dsp.focus({ window = \"address:" + root.address + "\" })");
       openReveal.restart();
     }

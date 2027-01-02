@@ -110,7 +110,7 @@ Singleton {
 
   Process {
     running: true
-    command: ["sh", "-c", "while true; do awk '/^cpu /{t=0; for (i=2; i<=NF; i++) t+=$i; printf \"%d %d \", t, $5+$6}' /proc/stat; awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{printf \"%d %d \", t, a}' /proc/meminfo; df -kP / | awk 'NR==2{printf \"%d %d \", $2, $3}'; awk 'NR>2{sub(/^ +/, \"\"); split($0, f, /[: ]+/); if (f[1] !~ /^(lo|docker|veth|br-|virbr|tun|wg|tailscale)/) n+=f[2]+f[10]} END{printf \"%.0f\\n\", n}' /proc/net/dev; sleep 2; done"]
+    command: ["python3", Quickshell.shellPath("scripts/sysinfo.py"), "2"]
 
     stdout: SplitParser {
       splitMarker: "\n"

@@ -25,6 +25,9 @@ Shape {
   property real fillet: Skin.island && Skin.islandBorder ? 0 : 12
   // A hairline down the sides and round the bottom.
   property color edge: "transparent"
+  // Above 0, only this much of it from the top is filled, cut off straight: what
+  // shows through the rest is its body (the island terminal).
+  property real hollow: 0
   property bool flushLeft: false
   property bool flushRight: false
 
@@ -45,8 +48,9 @@ Shape {
 
     PathSvg {
       path: {
-        const w = root.width, h = Math.max(root.height, root.line), l = root.line;
-        const rl = root.flushLeft ? 0 : root.r, rr = root.flushRight ? 0 : root.r;
+        const cut = root.hollow > 0 && root.hollow < root.height;
+        const w = root.width, h = cut ? root.hollow : Math.max(root.height, root.line), l = root.line;
+        const rl = root.flushLeft || cut ? 0 : root.r, rr = root.flushRight || cut ? 0 : root.r;
         const fl = root.flushLeft ? 0 : root.f, fr = root.flushRight ? 0 : root.f;
         // A quarter circle as a cubic; at radius 0 it is just the corner.
         const k = 0.4477;

@@ -111,21 +111,7 @@ Item {
         text: root.batGlyph
         filled: true
         color: root.batTint
-
-        SequentialAnimation on opacity {
-          running: root.percent <= 15 && !Moments.charging && root.batteryPresent
-          loops: Animation.Infinite
-          NumberAnimation {
-            to: 0.35
-            duration: 700
-            easing.type: Easing.InOutSine
-          }
-          NumberAnimation {
-            to: 1.0
-            duration: 700
-            easing.type: Easing.InOutSine
-          }
-        }
+        opacity: root.percent <= 15 && !Moments.charging && root.batteryPresent ? Breath.fade(0.35) : 1
       }
 
       Text {

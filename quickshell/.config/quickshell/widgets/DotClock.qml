@@ -75,21 +75,7 @@ Row {
           height: root.dot
           radius: root.dot / 2
           color: root.color
-
-          SequentialAnimation on opacity {
-            running: root.visible && !cell.digit
-            loops: Animation.Infinite
-            NumberAnimation {
-              to: 0.3
-              duration: 900
-              easing.type: Easing.InOutSine
-            }
-            NumberAnimation {
-              to: 1
-              duration: 900
-              easing.type: Easing.InOutSine
-            }
-          }
+          opacity: Breath.fade(0.3)
         }
       }
     }

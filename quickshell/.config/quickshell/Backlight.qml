@@ -32,17 +32,18 @@ Singleton {
 
   Process {
     running: true
-    command: ["sh", "-c", "while true; do brightnessctl -m 2>/dev/null | awk -F, '{ gsub(\"%\",\"\",$4); print $4 }'; sleep 2; done"]
+    // brightnessctl names the device; after that, two files to read.
+    command: ["sh", "-c", "IFS=, read -r dev class rest <<E\n$(brightnessctl -m 2>/dev/null)\nE\ncd \"/sys/class/$class/$dev\" 2>/dev/null || exit; read -r max < max_brightness; while read -r now < brightness; do echo $((now * 1000 / max)); sleep 2; done"]
 
     stdout: SplitParser {
       splitMarker: "\n"
       onRead: line => {
-        const pct = parseFloat(line.trim());
-        if (isNaN(pct))
+        const mille = parseFloat(line.trim());
+        if (isNaN(mille))
           return;
         root.brightnessAvailable = true;
         if (!root.holdPoll)
-          root.brightness = Math.max(0, Math.min(1, pct / 100));
+          root.brightness = Math.max(0, Math.min(1, Math.round(mille / 10) / 100));
       }
     }
   }

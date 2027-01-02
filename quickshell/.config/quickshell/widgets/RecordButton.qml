@@ -33,19 +33,7 @@ Item {
         height: 10
         radius: 5
         color: Theme.crit
-
-        SequentialAnimation on opacity {
-          running: Recorder.recording && !mouse.containsMouse
-          loops: Animation.Infinite
-          NumberAnimation {
-            to: 0.3
-            duration: 700
-          }
-          NumberAnimation {
-            to: 1
-            duration: 700
-          }
-        }
+        opacity: Recorder.recording ? Breath.fade(0.3) : 1
       }
 
       Text {

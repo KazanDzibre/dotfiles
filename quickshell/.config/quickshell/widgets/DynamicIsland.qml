@@ -95,9 +95,9 @@ PanelWindow {
   signal titleTapped
 
   // A card is out: the pill has grown round it. The slim messages (volume,
-  // a toggle) are the pill itself, and the terminal, the parked window and the
-  // quick actions need the island where it always is.
-  readonly property bool dropped: Skin.island && !slim && !["term", "park", "quick"].includes(mode)
+  // a toggle) are the pill itself, and the parked window and the quick actions
+  // need the island where it always is. The terminal hangs under it like a card.
+  readonly property bool dropped: Skin.island && !slim && !["park", "quick"].includes(mode)
   // The pill shows its own face, not one of the island's slim messages.
   readonly property bool homeShown: Skin.island && (mode === "clock" || dropped)
   // Pointing at the clock opens it up: window title, date, tray, skins. Once
@@ -120,6 +120,8 @@ PanelWindow {
   // One thing at a time: a panel sends a card of ours away, and the other way
   // round. A preview only covers it for as long as it is looked at.
   onGuestOpenChanged: {
+    if (guestOpen && termAside)
+      IslandTerm.close();
     if (guestOpen && !guest.passing)
       view = "";
   }
@@ -154,12 +156,13 @@ PanelWindow {
 
   // The island has turned into the island terminal (IslandTerm.qml): the
   // terminal window sits exactly where the island is, so the island steps
-  // aside, all of it at once, bubbles included, and takes no clicks.
+  // aside, all of it at once, bubbles included, and takes no clicks. The
+  // Dynamic island keeps its top row and only opens up below it (`hollow`).
   readonly property bool termAside: IslandTerm.shown && IslandTerm.screenName === screenName()
   Binding {
     target: root.contentItem
     property: "opacity"
-    value: root.termAside ? 0 : 1
+    value: root.termAside && !Skin.island ? 0 : 1
   }
 
   // ------------------------------------------------------------------ look
@@ -168,8 +171,9 @@ PanelWindow {
   // In the Cream skin it is paper like the rest of the bar, with dark inks,
   // except where it shows something dark of its own: the parked window, the
   // terminal's shape and the weather's sky.
-  // (The Dynamic island's pill stays paper beside a dark weather card.)
-  readonly property bool paper: Skin.creamy && mode !== "park" && mode !== "term" && (mode !== "weather" || Skin.island)
+  // (The Dynamic island's pill stays paper above a dark weather card or the
+  // terminal.)
+  readonly property bool paper: Skin.creamy && mode !== "park" && (!["term", "weather"].includes(mode) || Skin.island)
   readonly property color ink: paper ? Theme.fg : "#f4efe2"
   readonly property color inkDim: paper ? Theme.fgDim : Qt.rgba(0.96, 0.94, 0.89, 0.55)
   // The weather card is a sky, always dark, whatever the island is made of.
@@ -838,7 +842,7 @@ PanelWindow {
   readonly property var bubbleKeys: {
     // (Dynamic island: beside its pill whatever hangs below. Asked of the mode
     // alone, so opening a card never blinks them off and on.)
-    if (Skin.island ? ["term", "park", "quick"].includes(mode) : !slim)
+    if (Skin.island ? ["park", "quick"].includes(mode) : !slim)
       return [];
     const keys = [];
     // Nearest the island. Only while the song is not playing: playing, it is
@@ -1086,8 +1090,9 @@ PanelWindow {
     case "music":
       return [root.compactW, compactH];
     case "term":
-      // Exactly the terminal's rectangle: the island becomes it.
-      return [IslandTerm.width, IslandTerm.height];
+      // Exactly the terminal's rectangle: the island becomes it. Under the
+      // Dynamic island's row it starts where every card does, a little higher.
+      return [IslandTerm.width, IslandTerm.height + (Skin.island ? IslandTerm.top - Theme.growTop : 0)];
     case "park":
       // The parked window's size plus a black frame around it.
       return [IslandPark.width + 2 * IslandPark.frame, IslandPark.height + 2 * IslandPark.frame];
@@ -2085,6 +2090,7 @@ PanelWindow {
     readonly property real end: root.bubblesRight + root.dotsNow
     z: -50
     follow: true
+    hollow: root.termAside ? IslandTerm.top + IslandTerm.radius : 0
     edge: Qt.rgba(1, 1, 1, Skin.creamy || Skin.islandBorder ? 0 : 0.14 * root.grownShare)
     readonly property real middle: root.width / 2 + root.nudge
     x: Math.min(pillX, claudeWide.x, root.dropped || root.guest ? middle - root.grownWidth / 2 : pillX)
@@ -2302,6 +2308,18 @@ PanelWindow {
     radius: follow && ["term", "park", "quick"].includes(root.mode) ? shape.radius : 14 + 8 * (follow ? root.grownShare : 0)
   }
 
+  // On cream the terminal's black starts under a strip of the paper, as it does
+  // once the terminal itself is there.
+  Rectangle {
+    visible: Skin.island && Skin.creamy && root.mode === "term" && shape.height > 60
+    z: 1
+    x: shape.x + shape.width / 2 - width / 2
+    y: Theme.growTop - 2
+    width: shape.width
+    height: IslandTerm.top + IslandTerm.radius - y
+    color: Theme.islandBody
+  }
+
   Rectangle {
     id: shape
 
@@ -2311,7 +2329,7 @@ PanelWindow {
     height: root.size[1]
     // The terminal's corners while covering it, so the hand-off has no seam.
     radius: root.neonCut ? 0 : Math.min(height / 2, root.mode === "term" ? IslandTerm.radius : root.mode === "park" ? IslandPark.radius + IslandPark.frame : Skin.island ? 22 : 30)
-    color: root.neonCut ? "transparent" : root.mode === "term" || root.mode === "park" || (Skin.creamy && Skin.island && root.mode === "weather") ? "#050403" : root.paper || Skin.island ? "transparent" : root.body
+    color: root.neonCut || root.termAside ? "transparent" : root.mode === "term" || root.mode === "park" || (Skin.creamy && Skin.island && root.mode === "weather") ? "#050403" : root.paper || Skin.island ? "transparent" : root.body
     border.width: root.neonCut ? 0 : 1
     // No rim while it's the terminal's shape, so the hand-over has no seam.
     border.color: root.mode === "term" || Skin.cream || Skin.island ? "transparent" : root.rim
@@ -7844,21 +7862,7 @@ PanelWindow {
     anchors.centerIn: parent
     font.pixelSize: Theme.iconSize
     color: root.hot
-
-    SequentialAnimation on opacity {
-      running: breather.running
-      loops: Animation.Infinite
-      NumberAnimation {
-        to: 0.35
-        duration: 900
-        easing.type: Easing.InOutSine
-      }
-      NumberAnimation {
-        to: 1
-        duration: 900
-        easing.type: Easing.InOutSine
-      }
-    }
+    opacity: breather.running ? Breath.fade(0.35) : 1
   }
 
   Row {
@@ -8314,7 +8318,8 @@ PanelWindow {
       required property var modelData
       readonly property real d: modelData[0]
       z: -51
-      visible: opacity > 0.01
+      // (Filled, so they would darken the terminal, which is under this window.)
+      visible: opacity > 0.01 && homeTab.hollow === 0
       opacity: homeTab.visible ? home.opacity * Math.max(paperEdge.visible ? paperEdge.opacity : 0, root.grownShare) : 0
       x: homeTab.x - d
       y: -20
@@ -8701,21 +8706,7 @@ PanelWindow {
         easing.overshoot: 2
       }
     }
-
-    SequentialAnimation on opacity {
-      running: IdleInhibit.enabled
-      loops: Animation.Infinite
-      NumberAnimation {
-        to: 0.45
-        duration: 1200
-        easing.type: Easing.InOutSine
-      }
-      NumberAnimation {
-        to: 1
-        duration: 1200
-        easing.type: Easing.InOutSine
-      }
-    }
+    opacity: IdleInhibit.enabled ? Breath.fade(0.45) : 1
 
     MouseArea {
       anchors.fill: parent
