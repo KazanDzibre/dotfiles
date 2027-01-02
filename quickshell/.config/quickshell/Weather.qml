@@ -38,8 +38,27 @@ Singleton {
 
   readonly property string glyph: root.glyphFor(root.code)
 
-  // The week ahead from Open-Meteo: { label, code (WMO), hiC, loC, rain }.
+  // The week ahead from Open-Meteo: { label, name, code (WMO), hiC, loC, rain,
+  // sunrise, sunset }, and all its hours from today's midnight on, 24 a day:
+  // { tempC, feelsC, rain, code, humidity, wind, uv }.
   property var days: []
+  property var hourly: []
+
+  function sayWmo(c) {
+    if (c === 0)
+      return "clear";
+    if (c === 1 || c === 2)
+      return "partly cloudy";
+    if (c === 3)
+      return "overcast";
+    if (c === 45 || c === 48)
+      return "fog";
+    if (c >= 95)
+      return "thunderstorm";
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86)
+      return "snow";
+    return c <= 57 ? "drizzle" : "rain";
+  }
 
   // Open-Meteo reports WMO codes, not wttr.in's.
   function glyphForWmo(c) {
@@ -234,19 +253,33 @@ Singleton {
 
   Process {
     id: weekFetcher
-    command: ["curl", "-sf", "--max-time", "15", "https://api.open-meteo.com/v1/forecast?latitude=" + root.lat + "&longitude=" + root.lon + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7"]
+    command: ["curl", "-sf", "--max-time", "15", "https://api.open-meteo.com/v1/forecast?latitude=" + root.lat + "&longitude=" + root.lon + "&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,relative_humidity_2m,wind_speed_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=7"]
 
     stdout: StdioCollector {
       onStreamFinished: {
         try {
-          const d = JSON.parse(text).daily;
-          const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+          const reply = JSON.parse(text);
+          const d = reply.daily, h = reply.hourly;
+          const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+          const nameOf = t => names[new Date(t + "T12:00:00").getDay()];
           root.days = d.time.map((t, i) => ({
-                label: i === 0 ? "Today" : names[new Date(t + "T12:00:00").getDay()],
+                label: i === 0 ? "Today" : nameOf(t).slice(0, 3),
+                name: nameOf(t),
                 code: d.weather_code[i],
                 hiC: Math.round(d.temperature_2m_max[i]),
                 loC: Math.round(d.temperature_2m_min[i]),
-                rain: d.precipitation_probability_max[i] ?? 0
+                rain: d.precipitation_probability_max[i] ?? 0,
+                sunrise: d.sunrise[i].slice(11),
+                sunset: d.sunset[i].slice(11)
+              }));
+          root.hourly = h.time.map((t, i) => ({
+                tempC: h.temperature_2m[i],
+                feelsC: h.apparent_temperature[i],
+                rain: h.precipitation_probability[i] ?? 0,
+                code: h.weather_code[i],
+                humidity: h.relative_humidity_2m[i],
+                wind: h.wind_speed_10m[i],
+                uv: h.uv_index[i] ?? 0
               }));
         } catch (e) {
           // Offline: the Weekly view just stays empty.

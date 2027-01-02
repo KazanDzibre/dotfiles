@@ -520,7 +520,7 @@ hl.window_rule({
 -- exactly the rectangle the island grows into, top edge on the island's top
 -- edge, at the island's corner radius, with no border or shadow so the two
 -- can't be told apart; it's parked on special:term between uses. The size
--- and spot must match IslandTerm.qml: 720x430, 3px from the top.
+-- must match IslandTerm.qml, 720x430; the bar sets the spot as it opens.
 hl.window_rule({
     name  = "island-term",
     match = { class = "^island-term$" },

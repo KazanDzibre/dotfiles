@@ -1136,11 +1136,11 @@ PanelWindow {
     case "shelf":
       return [420, 12 + 24 + Math.min(Shelf.count, 5) * 52 + 14];
     case "weather":
-      return [420, 316];
+      return Skin.island ? [460, 364] : [420, 316];
     case "wifiqr":
       return [300, 12 + 26 + 8 + 192 + 10 + 18 + 16];
     case "stopwatch":
-      return [340, 12 + 26 + 60 + 12 + 32 + 16 + Math.min(Stopwatch.laps.length, 3) * 24 + (Stopwatch.laps.length > 3 ? 20 : 0)];
+      return Skin.island ? [460, 194] : [340, 12 + 26 + 60 + 12 + 32 + 16 + Math.min(Stopwatch.laps.length, 3) * 24 + (Stopwatch.laps.length > 3 ? 20 : 0)];
     case "memos":
       return [400, 12 + 26 + Math.min(Notes.items.length, 6) * 40 + (Notes.items.length > 6 ? 22 : 0) + 14];
     case "reminder":
@@ -1401,14 +1401,14 @@ PanelWindow {
   // The Today card's events: those of the day it's showing, at most four.
   readonly property var dayEvents: Calendar.forDay(shownDay).slice(0, 4)
 
-  readonly property string shownDayLabel: {
-    const base = Qt.formatDateTime(shownDay, "dddd, d MMMM");
-    if (dayOffset === 0)
-      return base;
+  readonly property string shownDayLabel: Qt.formatDateTime(shownDay, "dddd, d MMMM") + (dayOffset === 0 ? "" : " · " + shownDayAway.toLowerCase())
+  readonly property string shownDayAway: {
     const n = Math.abs(dayOffset);
+    if (n === 0)
+      return "Today";
     if (n === 1)
-      return base + " · " + (dayOffset > 0 ? "tomorrow" : "yesterday");
-    return base + " · " + (dayOffset > 0 ? "in " + n + " days" : n + " days ago");
+      return dayOffset > 0 ? "Tomorrow" : "Yesterday";
+    return dayOffset > 0 ? "In " + n + " days" : n + " days ago";
   }
 
   // The month grid: six Monday-first weeks. Arrows flip it; scrolling or
@@ -5308,7 +5308,20 @@ PanelWindow {
         }
       }
 
+      // The Dynamic island's own: the day as a ruler.
+      Loader {
+        anchors.fill: parent
+        active: Skin.island
+        sourceComponent: WeatherDay {
+          out: root.mode === "weather"
+          night: root.weatherNight
+          radius: shape.radius
+          hot: root.skyHot
+        }
+      }
+
       WeatherBackdrop {
+        visible: !Skin.island
         anchors.fill: parent
         radius: shape.radius
         code: Weather.code
@@ -5323,6 +5336,7 @@ PanelWindow {
       }
 
       Item {
+        visible: !Skin.island
         anchors.fill: parent
         anchors.margins: 16
         anchors.leftMargin: 18
@@ -5693,7 +5707,14 @@ PanelWindow {
     Layer {
       key: "stopwatch"
 
+      Loader {
+        anchors.fill: parent
+        active: Skin.island
+        sourceComponent: StopwatchDial {}
+      }
+
       Column {
+        visible: !Skin.island
         anchors.fill: parent
         anchors.margins: 14
         anchors.topMargin: 12
@@ -6311,7 +6332,7 @@ PanelWindow {
         // The height the card needs: its top margin, everything down to the
         // last block above the focus row, a gap, the focus row, bottom margin.
         readonly property real contentBottom: eventsList.visible ? eventsList.y + eventsList.height : ticker.visible ? ticker.y + ticker.height : monthGrid.y + monthGrid.height
-        readonly property real needed: 16 + contentBottom + 14 + focusRow.height + 16
+        readonly property real needed: 16 + contentBottom + (Skin.island ? 6 + focusRuler.height + 10 : 14 + focusRow.height + 16)
 
         Column {
           id: todayTime
@@ -6319,13 +6340,21 @@ PanelWindow {
           anchors.top: parent.top
           spacing: 2
 
+          // (The Dynamic island has the time right above.)
           Ink {
+            visible: !Skin.island
             text: Time.time
             font.bold: true
             font.pixelSize: 30
           }
           Ink {
-            text: root.shownDayLabel
+            visible: Skin.island
+            text: Qt.formatDateTime(root.shownDay, "dddd d MMMM")
+            font.bold: true
+            font.pixelSize: 18
+          }
+          Ink {
+            text: Skin.island ? root.shownDayAway : root.shownDayLabel
             color: root.inkDim
           }
         }
@@ -6507,23 +6536,45 @@ PanelWindow {
               required property var modelData
 
               width: monthGrid.cellWidth
-              height: 29
+              height: Skin.island ? 33 : 29
 
               Rectangle {
                 anchors.centerIn: parent
                 width: 27
                 height: 27
                 radius: Theme.corner(13.5)
-                color: dateCell.modelData.today ? root.hot : dateArea.containsMouse ? root.veil(0.14) : "transparent"
-                border.width: dateCell.modelData.picked && !dateCell.modelData.today ? 1.5 : 0
+                color: dateCell.modelData.today && !Skin.island ? root.hot : dateArea.containsMouse ? root.veil(0.14) : "transparent"
+                border.width: dateCell.modelData.picked && !dateCell.modelData.today && !Skin.island ? 1.5 : 0
                 border.color: root.hot
+
+                // Dynamic island: today is ringed with ticks, the picked day
+                // underlined.
+                Loader {
+                  anchors.centerIn: parent
+                  active: Skin.island && dateCell.modelData.today
+                  sourceComponent: TickRing {
+                    ticks: 28
+                    radius: 17
+                    length: 3.5
+                    thick: 1.4
+                    tint: root.hot
+                  }
+                }
+                Rectangle {
+                  visible: Skin.island && dateCell.modelData.picked && !dateCell.modelData.today
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  y: parent.height - (dateCell.modelData.cals.length > 0 ? 9 : 5)
+                  width: 16
+                  height: 1.6
+                  color: root.hot
+                }
 
                 Ink {
                   anchors.centerIn: parent
                   anchors.verticalCenterOffset: dateCell.modelData.cals.length > 0 ? -2 : 0
                   text: dateCell.modelData.day
                   font.bold: dateCell.modelData.today
-                  color: dateCell.modelData.today ? root.hotInk : dateCell.modelData.inMonth ? root.ink : Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.28)
+                  color: dateCell.modelData.today ? (Skin.island ? root.hot : root.hotInk) : dateCell.modelData.inMonth ? root.ink : Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.28)
                 }
 
                 // Something on this day: one dot per calendar, in its colour.
@@ -6539,10 +6590,10 @@ PanelWindow {
 
                     delegate: Rectangle {
                       required property var modelData
-                      width: 4
+                      width: Skin.island ? 2 : 4
                       height: 4
-                      radius: Theme.corner(2)
-                      color: dateCell.modelData.today && modelData === 0 ? root.hotInk : root.calColor(modelData)
+                      radius: Skin.island ? 0 : Theme.corner(2)
+                      color: dateCell.modelData.today && modelData === 0 && !Skin.island ? root.hotInk : root.calColor(modelData)
                     }
                   }
                 }
@@ -6569,7 +6620,7 @@ PanelWindow {
           anchors.topMargin: 10
           height: 28
           radius: Theme.corner(14)
-          color: root.veil(0.07)
+          color: Skin.island ? "transparent" : root.veil(0.07)
           clip: true
 
           component TickerRow: Row {
@@ -6628,7 +6679,7 @@ PanelWindow {
         // That day's calendar events.
         Column {
           id: eventsList
-          visible: root.dayEvents.length > 0
+          visible: root.dayEvents.length > 0 || Skin.island
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.top: ticker.visible ? ticker.bottom : monthGrid.bottom
@@ -6638,10 +6689,11 @@ PanelWindow {
           Ink {
             leftPadding: 2
             bottomPadding: 4
-            text: root.dayOffset === 0 ? "TODAY" : Qt.formatDateTime(root.shownDay, "dddd").toUpperCase()
-            font.pixelSize: Theme.smallSize
-            font.bold: true
-            font.letterSpacing: 1
+            visible: !Skin.island || root.dayEvents.length === 0
+            text: Skin.island ? "Nothing planned" : root.dayOffset === 0 ? "TODAY" : Qt.formatDateTime(root.shownDay, "dddd").toUpperCase()
+            font.pixelSize: Skin.island ? Theme.fontSize : Theme.smallSize
+            font.bold: !Skin.island
+            font.letterSpacing: Skin.island ? 0 : 1
             color: root.inkDim
           }
 
@@ -6721,9 +6773,20 @@ PanelWindow {
           }
         }
 
+        FocusRuler {
+          id: focusRuler
+          visible: Skin.island
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          anchors.bottomMargin: -6
+          onStarted: root.view = ""
+        }
+
         // The focus timer: presets, or the time left and a stop.
         Row {
           id: focusRow
+          visible: !Skin.island
           anchors.left: parent.left
           anchors.bottom: parent.bottom
           spacing: 8
