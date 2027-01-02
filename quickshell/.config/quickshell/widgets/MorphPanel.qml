@@ -248,7 +248,7 @@ PanelWindow {
   }
   // Centred: as wide as the widest panel, since one can take over at the size of
   // another (enterFrom).
-  implicitWidth: Math.max(cardWidth, centred ? 760 : 0) + 240
+  implicitWidth: Math.max(cardWidth, centred ? 766 : 0) + 240
   // Mist: room for the fog to thin out below the longest panel.
   implicitHeight: Skin.mist ? Math.max(760, screen ? screen.height : 0) : Skin.island ? 800 : 760
   exclusionMode: ExclusionMode.Ignore

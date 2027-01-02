@@ -1,5 +1,6 @@
 // ControlStrip.qml — the Dynamic island's control center: a low strip of dials.
-// Point at one and its pane slides open beside it, the others making way:
+// It opens with all of them shut. Click one and its pane slides open beside it,
+// the strip growing to make room; click it again and it folds back:
 //
 //   Sound    volume, now playing
 //   Screen   brightness, warmth
@@ -27,7 +28,7 @@ import qs
 MorphPanel {
   id: root
 
-  cardWidth: 760
+  cardWidth: 28 + 7 * paneShut + (pane >= 0 ? paneOpen - paneShut : 0)
 
   signal panelRequested(string name)
 
@@ -79,53 +80,29 @@ MorphPanel {
   }
 
   // ------------------------------------------------------------------- panes
-  readonly property int inner: cardWidth - 28
-  readonly property int paneShut: 73
-  readonly property int paneOpen: inner - 6 * paneShut
+  // All even, so that the card, which is centred, lands on whole pixels.
+  readonly property int paneShut: 74
   readonly property int roomWidth: 208
+  readonly property int paneOpen: paneShut + 6 + roomWidth + 6
 
-  property int pane: 0
+  // The open one, or -1.
+  property int pane: -1
   // Set while the strip is shut, so that it opens settled.
   property bool still: false
-  // A ruler is being dragged: the pointer may wander over the other dials.
-  property bool dragging: false
 
-  // Always back to the first, except when returning from a detail panel.
+  // Always opens with every pane shut, except when returning from a detail panel.
   Connections {
     target: root
     function onOpenedChanged() {
       session.armed = "";
       session.hovered = "";
-      if (!root.opened) {
-        dwell.stop();
-        root.dragging = false;
-      } else if (!root.useStart) {
+      again.armed = false;
+      if (root.opened && !root.useStart) {
         root.still = true;
-        root.pane = 0;
+        root.pane = -1;
         root.still = false;
       }
     }
-  }
-
-  // Which pane is under x, by where they are going rather than where they are:
-  // whichever one opens then always ends up under the pointer, so they cannot
-  // take turns.
-  function paneAt(x) {
-    const open = root.pane * root.paneShut;
-    if (x < open)
-      return Math.max(0, Math.floor(x / root.paneShut));
-    if (x < open + root.paneOpen)
-      return root.pane;
-    return Math.min(6, root.pane + 1 + Math.floor((x - open - root.paneOpen) / root.paneShut));
-  }
-
-  // Sweeping across to another dial doesn't open all of those in between.
-  Timer {
-    id: dwell
-    property int next: 0
-    interval: 70
-    onTriggered: if (!root.dragging)
-      root.pane = next
   }
 
   // -------------------------------------------------------------- components
@@ -159,31 +136,38 @@ MorphPanel {
     signal rightClicked
 
     readonly property bool current: root.pane === index
-    // 0 shut, 1 open. All seven run the same curve at once, so their widths
-    // always add up to the strip's.
+    // 0 shut, 1 open. On the card's own curve (MorphPanel.qml), so that the
+    // strip is exactly as wide as the card all the way.
     property real share: current ? 1 : 0
     Behavior on share {
       enabled: !root.still
       NumberAnimation {
-        duration: 500
+        duration: root.morphMs
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: [0.3, 1.2, 0.45, 1, 1, 1]
+        easing.bezierCurve: root.shapeCurve
       }
     }
 
-    width: root.paneShut + (root.paneOpen - root.paneShut) * share / strip.shares
+    width: root.paneShut + (root.paneOpen - root.paneShut) * share
     height: strip.height
     clip: true
 
     MouseArea {
+      id: dialArea
       width: root.paneShut
       height: parent.height
+      hoverEnabled: true
       acceptedButtons: Qt.LeftButton | Qt.RightButton
       cursorShape: Qt.PointingHandCursor
       onClicked: event => {
-        root.pane = pane.index;
-        if (event.button === Qt.RightButton)
+        if (event.button === Qt.RightButton) {
           pane.rightClicked();
+        } else if (pane.current) {
+          root.pane = -1;
+        } else {
+          root.pane = pane.index;
+          again.arm(dialArea.mapToItem(null, event.x, event.y));
+        }
       }
       onWheel: wheel => pane.turned(wheel.angleDelta.y > 0 ? 0.02 : -0.02)
     }
@@ -197,14 +181,14 @@ MorphPanel {
       glyph: pane.glyph
       tint: pane.tint
       delay: 150 + pane.index * 60
-      ink: pane.current || pane.number !== "" ? Theme.fg : Theme.fgDim
+      ink: pane.current || dialArea.containsMouse || pane.number !== "" ? Theme.fg : Theme.fgDim
     }
     Label {
       width: root.paneShut
       y: 92
       horizontalAlignment: Text.AlignHCenter
       text: pane.name
-      color: pane.current ? Theme.fg : Theme.fgDim
+      color: pane.current || dialArea.containsMouse ? Theme.fg : Theme.fgDim
     }
 
     Column {
@@ -301,7 +285,6 @@ MorphPanel {
       height: 34
       value: ruler.value
       tint: ruler.tint
-      onDraggingChanged: root.dragging = dragging
       onMoved: v => ruler.moved(v)
     }
   }
@@ -458,570 +441,584 @@ MorphPanel {
   }
 
   // --------------------------------------------------------------- the strip
-  Row {
+  Item {
     id: strip
 
-    readonly property real shares: Math.max(0.01, sound.share + screenPane.share + links.share + focus.share + look.share + apps.share + power.share)
-
+    // In the middle of the card, which takes a moment to grow to its new width.
+    x: (root.cardWidth - 28 - width) / 2
+    width: panes.width
     height: 126
 
-    HoverHandler {
-      id: hover
-      onPointChanged: strip.look()
-      onHoveredChanged: strip.look()
-    }
+    Row {
+      id: panes
 
-    function look() {
-      if (!hover.hovered || !root.opened || root.leaving || root.dragging) {
-        dwell.stop();
-        return;
-      }
-      const at = root.paneAt(hover.point.position.x);
-      if (at === root.pane) {
-        dwell.stop();
-      } else if (!dwell.running || dwell.next !== at) {
-        dwell.next = at;
-        dwell.restart();
-      }
-    }
-
-    Pane {
-      id: sound
-      index: 0
-      name: "Sound"
-      value: root.muted ? 0 : root.audio.volume
-      number: root.audio ? Math.round(root.audio.volume * 100) : ""
-      glyph: root.muted ? Icons.volMute : ""
-      tint: Ticks.loud
-      onTurned: by => Volume.nudge(root.sink, by)
-      onRightClicked: Volume.toggleMute(root.sink)
-
-      Ruler {
-        name: root.muted ? "Muted" : "Volume"
-        glyph: !root.audio || root.audio.muted ? Icons.volMute : root.audio.volume < 0.34 ? Icons.volLow : root.audio.volume < 0.67 ? Icons.volMed : Icons.volHigh
-        value: root.audio ? root.audio.volume : 0
-        enabled: root.audio !== null
+      Pane {
+        id: sound
+        index: 0
+        name: "Sound"
+        value: root.muted ? 0 : root.audio.volume
+        number: root.audio ? Math.round(root.audio.volume * 100) : ""
+        glyph: root.muted ? Icons.volMute : ""
         tint: Ticks.loud
-        detail: "volume"
-        onMoved: v => Volume.set(root.sink, v)
-        onNameClicked: Volume.toggleMute(root.sink)
-      }
+        onTurned: by => Volume.nudge(root.sink, by)
+        onRightClicked: Volume.toggleMute(root.sink)
 
-      // Only while a player is around.
-      Item {
-        visible: Media.hasPlayer
-        width: root.roomWidth
-        height: 58
+        Ruler {
+          name: root.muted ? "Muted" : "Volume"
+          glyph: !root.audio || root.audio.muted ? Icons.volMute : root.audio.volume < 0.34 ? Icons.volLow : root.audio.volume < 0.67 ? Icons.volMed : Icons.volHigh
+          value: root.audio ? root.audio.volume : 0
+          enabled: root.audio !== null
+          tint: Ticks.loud
+          detail: "volume"
+          onMoved: v => Volume.set(root.sink, v)
+          onNameClicked: Volume.toggleMute(root.sink)
+        }
 
-        ClippingRectangle {
-          id: art
-          width: 58
+        // Only while a player is around.
+        Item {
+          visible: Media.hasPlayer
+          width: root.roomWidth
           height: 58
-          radius: 12
-          color: Theme.accentSoft
 
-          Image {
-            anchors.fill: parent
-            source: Media.artUrl
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize.width: 174
-            sourceSize.height: 174
-            mipmap: true
+          ClippingRectangle {
+            id: art
+            width: 58
+            height: 58
+            radius: 12
+            color: Theme.accentSoft
+
+            Image {
+              anchors.fill: parent
+              source: Media.artUrl
+              fillMode: Image.PreserveAspectCrop
+              asynchronous: true
+              sourceSize.width: 174
+              sourceSize.height: 174
+              mipmap: true
+            }
           }
-        }
-        Label {
-          x: 70
-          width: parent.width - x
-          text: Media.title || "Nothing playing"
-          font.pixelSize: 13
-        }
-        Label {
-          x: 70
-          y: 16
-          width: parent.width - x
-          text: Media.artist
-          font.weight: Font.Medium
-          color: Theme.fgDim
-        }
-        Row {
-          x: 64
-          y: 32
-          spacing: 8
+          Label {
+            x: 70
+            width: parent.width - x
+            text: Media.title || "Nothing playing"
+            font.pixelSize: 13
+          }
+          Label {
+            x: 70
+            y: 16
+            width: parent.width - x
+            text: Media.artist
+            font.weight: Font.Medium
+            color: Theme.fgDim
+          }
+          Row {
+            x: 64
+            y: 32
+            spacing: 8
 
-          Repeater {
-            model: ["prev", "toggle", "next"]
+            Repeater {
+              model: ["prev", "toggle", "next"]
 
-            delegate: Item {
-              id: key
-              required property string modelData
+              delegate: Item {
+                id: key
+                required property string modelData
 
-              width: 32
-              height: 26
+                width: 32
+                height: 26
 
-              Glyph {
-                anchors.centerIn: parent
-                text: key.modelData === "prev" ? Icons.prev : key.modelData === "next" ? Icons.next : Media.playing ? Icons.pause : Icons.play
-                font.pixelSize: key.modelData === "toggle" ? 24 : 20
-                color: keyArea.containsMouse ? Theme.accent : Theme.fg
-                scale: keyArea.pressed ? 0.8 : 1
+                Glyph {
+                  anchors.centerIn: parent
+                  text: key.modelData === "prev" ? Icons.prev : key.modelData === "next" ? Icons.next : Media.playing ? Icons.pause : Icons.play
+                  font.pixelSize: key.modelData === "toggle" ? 24 : 20
+                  color: keyArea.containsMouse ? Theme.accent : Theme.fg
+                  scale: keyArea.pressed ? 0.8 : 1
 
-                Behavior on scale {
-                  NumberAnimation {
-                    duration: 260
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.34, 1.56, 0.64, 1, 1, 1]
+                  Behavior on scale {
+                    NumberAnimation {
+                      duration: 260
+                      easing.type: Easing.BezierSpline
+                      easing.bezierCurve: [0.34, 1.56, 0.64, 1, 1, 1]
+                    }
+                  }
+                }
+                MouseArea {
+                  id: keyArea
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    const p = Media.active;
+                    if (!p)
+                      return;
+                    if (key.modelData === "prev" && p.canGoPrevious)
+                      p.previous();
+                    else if (key.modelData === "next" && p.canGoNext)
+                      p.next();
+                    else if (key.modelData === "toggle" && p.canTogglePlaying)
+                      p.togglePlaying();
                   }
                 }
               }
+            }
+          }
+        }
+      }
+
+      Pane {
+        id: screenPane
+        index: 1
+        name: "Screen"
+        value: Backlight.brightnessAvailable ? Backlight.brightness : 0
+        number: Backlight.brightnessAvailable ? Math.round(Backlight.brightness * 100) : ""
+        glyph: Backlight.brightnessAvailable ? "" : Icons.brightness
+        tint: Ticks.light
+        onTurned: by => {
+          if (Backlight.brightnessAvailable)
+            Backlight.setBrightness(Math.max(0, Math.min(1, Backlight.brightness + by)));
+        }
+
+        Ruler {
+          name: "Brightness"
+          glyph: Icons.brightness
+          value: Backlight.brightness
+          enabled: Backlight.brightnessAvailable
+          tint: Ticks.light
+          onMoved: v => Backlight.setBrightness(v)
+        }
+        Ruler {
+          name: "Warmth"
+          glyph: Icons.warmth
+          value: root.warmth
+          enabled: Backlight.temperatureAvailable
+          tint: Ticks.glow
+          onMoved: v => root.setWarmth(v)
+        }
+      }
+
+      Pane {
+        id: links
+        index: 2
+        name: "Links"
+        value: Links.wifiOn ? Links.wifiSignal / 100 : 0
+        glyph: Links.wifiGlyph
+
+        Toggle {
+          tall: true
+          on: Links.wifiOn
+          glyph: Links.wifiGlyph
+          name: "Wi-Fi"
+          state_: Links.wifiSummary
+          detail: "wifi"
+          onToggled: Links.toggleWifi()
+        }
+        Toggle {
+          tall: true
+          on: Links.btOn
+          glyph: Links.btGlyph
+          name: "Bluetooth"
+          state_: Links.btSummary
+          detail: "bluetooth"
+          onToggled: Links.toggleBluetooth()
+        }
+      }
+
+      Pane {
+        id: focus
+        index: 3
+        name: "Focus"
+        spacing: 0
+        value: ((IdleInhibit.enabled ? 1 : 0) + (Notifications.doNotDisturb ? 1 : 0) + (root.nightOn ? 1 : 0)) / 3
+        glyph: Notifications.doNotDisturb ? Icons.bellOff : Icons.bell
+
+        Toggle {
+          on: IdleInhibit.enabled
+          glyph: IdleInhibit.enabled ? Icons.coffee : Icons.coffeeOff
+          name: "Keep awake"
+          state_: IdleInhibit.enabled ? "On" : "Off"
+          onToggled: IdleInhibit.toggle()
+        }
+        Toggle {
+          on: Notifications.doNotDisturb
+          glyph: Notifications.doNotDisturb ? Icons.bellOff : Icons.bell
+          name: "Do not disturb"
+          state_: Notifications.doNotDisturb ? "On" : Notifications.count > 0 ? Notifications.count + " new" : "Off"
+          detail: "notifications"
+          onToggled: Notifications.doNotDisturb = !Notifications.doNotDisturb
+        }
+        Toggle {
+          on: root.nightOn
+          glyph: Icons.warmth
+          name: "Night light"
+          state_: !Backlight.temperatureAvailable ? "Needs hyprsunset" : root.nightOn ? Backlight.temperature + " K" : "Off"
+          onToggled: {
+            if (Backlight.temperatureAvailable)
+              Backlight.setTemperature(root.nightOn ? Backlight.neutralTemperature : 4500);
+          }
+        }
+      }
+
+      Pane {
+        id: look
+        index: 4
+        name: "Look"
+        value: Wallpaper.count > 0 ? (Wallpaper.currentIndex + 1) / Wallpaper.count : 0
+        glyph: Icons.wallpaper
+
+        Item {
+          width: root.roomWidth
+          height: 76
+
+          // The current wallpaper; click for the full picker.
+          Thumb {
+            id: currentWall
+            width: 114
+            height: 76
+            path: Wallpaper.current
+            onClicked: root.request("wallpaper")
+
+            Rectangle {
+              x: 6
+              y: 6
+              width: changeLabel.implicitWidth + 16
+              height: 20
+              radius: 10
+              color: currentWall.hovered ? Qt.rgba(0, 0, 0, 0.8) : Qt.rgba(0, 0, 0, 0.55)
+
+              Label {
+                id: changeLabel
+                anchors.centerIn: parent
+                text: "Change"
+                font.pixelSize: 11
+                color: "white"
+              }
+            }
+
+            // The wallpaper sliding with the workspaces.
+            Rectangle {
+              anchors.right: parent.right
+              anchors.bottom: parent.bottom
+              anchors.margins: 6
+              width: parallaxLabel.implicitWidth + 16
+              height: 20
+              radius: 10
+              color: Wallpaper.parallax ? Theme.accent : parallaxArea.containsMouse ? Qt.rgba(0, 0, 0, 0.8) : Qt.rgba(0, 0, 0, 0.55)
+
+              Label {
+                id: parallaxLabel
+                anchors.centerIn: parent
+                text: "Parallax"
+                font.pixelSize: 11
+                color: Wallpaper.parallax ? Theme.base : "white"
+              }
               MouseArea {
-                id: keyArea
+                id: parallaxArea
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  const p = Media.active;
-                  if (!p)
-                    return;
-                  if (key.modelData === "prev" && p.canGoPrevious)
-                    p.previous();
-                  else if (key.modelData === "next" && p.canGoNext)
-                    p.next();
-                  else if (key.modelData === "toggle" && p.canTogglePlaying)
-                    p.togglePlaying();
-                }
+                onClicked: Wallpaper.setParallax(!Wallpaper.parallax)
               }
             }
           }
-        }
-      }
-    }
 
-    Pane {
-      id: screenPane
-      index: 1
-      name: "Screen"
-      value: Backlight.brightnessAvailable ? Backlight.brightness : 0
-      number: Backlight.brightnessAvailable ? Math.round(Backlight.brightness * 100) : ""
-      glyph: Backlight.brightnessAvailable ? "" : Icons.brightness
-      tint: Ticks.light
-      onTurned: by => {
-        if (Backlight.brightnessAvailable)
-          Backlight.setBrightness(Math.max(0, Math.min(1, Backlight.brightness + by)));
-      }
-
-      Ruler {
-        name: "Brightness"
-        glyph: Icons.brightness
-        value: Backlight.brightness
-        enabled: Backlight.brightnessAvailable
-        tint: Ticks.light
-        onMoved: v => Backlight.setBrightness(v)
-      }
-      Ruler {
-        name: "Warmth"
-        glyph: Icons.warmth
-        value: root.warmth
-        enabled: Backlight.temperatureAvailable
-        tint: Ticks.glow
-        onMoved: v => root.setWarmth(v)
-      }
-    }
-
-    Pane {
-      id: links
-      index: 2
-      name: "Links"
-      value: Links.wifiOn ? Links.wifiSignal / 100 : 0
-      glyph: Links.wifiGlyph
-
-      Toggle {
-        tall: true
-        on: Links.wifiOn
-        glyph: Links.wifiGlyph
-        name: "Wi-Fi"
-        state_: Links.wifiSummary
-        detail: "wifi"
-        onToggled: Links.toggleWifi()
-      }
-      Toggle {
-        tall: true
-        on: Links.btOn
-        glyph: Links.btGlyph
-        name: "Bluetooth"
-        state_: Links.btSummary
-        detail: "bluetooth"
-        onToggled: Links.toggleBluetooth()
-      }
-    }
-
-    Pane {
-      id: focus
-      index: 3
-      name: "Focus"
-      spacing: 0
-      value: ((IdleInhibit.enabled ? 1 : 0) + (Notifications.doNotDisturb ? 1 : 0) + (root.nightOn ? 1 : 0)) / 3
-      glyph: Notifications.doNotDisturb ? Icons.bellOff : Icons.bell
-
-      Toggle {
-        on: IdleInhibit.enabled
-        glyph: IdleInhibit.enabled ? Icons.coffee : Icons.coffeeOff
-        name: "Keep awake"
-        state_: IdleInhibit.enabled ? "On" : "Off"
-        onToggled: IdleInhibit.toggle()
-      }
-      Toggle {
-        on: Notifications.doNotDisturb
-        glyph: Notifications.doNotDisturb ? Icons.bellOff : Icons.bell
-        name: "Do not disturb"
-        state_: Notifications.doNotDisturb ? "On" : Notifications.count > 0 ? Notifications.count + " new" : "Off"
-        detail: "notifications"
-        onToggled: Notifications.doNotDisturb = !Notifications.doNotDisturb
-      }
-      Toggle {
-        on: root.nightOn
-        glyph: Icons.warmth
-        name: "Night light"
-        state_: !Backlight.temperatureAvailable ? "Needs hyprsunset" : root.nightOn ? Backlight.temperature + " K" : "Off"
-        onToggled: {
-          if (Backlight.temperatureAvailable)
-            Backlight.setTemperature(root.nightOn ? Backlight.neutralTemperature : 4500);
-        }
-      }
-    }
-
-    Pane {
-      id: look
-      index: 4
-      name: "Look"
-      value: Wallpaper.count > 0 ? (Wallpaper.currentIndex + 1) / Wallpaper.count : 0
-      glyph: Icons.wallpaper
-
-      Item {
-        width: root.roomWidth
-        height: 76
-
-        // The current wallpaper; click for the full picker.
-        Thumb {
-          id: currentWall
-          width: 114
-          height: 76
-          path: Wallpaper.current
-          onClicked: root.request("wallpaper")
-
-          Rectangle {
-            x: 6
-            y: 6
-            width: changeLabel.implicitWidth + 16
-            height: 20
-            radius: 10
-            color: currentWall.hovered ? Qt.rgba(0, 0, 0, 0.8) : Qt.rgba(0, 0, 0, 0.55)
-
-            Label {
-              id: changeLabel
-              anchors.centerIn: parent
-              text: "Change"
-              font.pixelSize: 11
-              color: "white"
-            }
+          Choice {
+            x: 124
+            on: ClockStyle.retro
+            glyph: Icons.timer
+            name: "Clock"
+            state_: ClockStyle.name
+            onClicked: ClockStyle.next()
           }
-
-          // The wallpaper sliding with the workspaces.
-          Rectangle {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 6
-            width: parallaxLabel.implicitWidth + 16
-            height: 20
-            radius: 10
-            color: Wallpaper.parallax ? Theme.accent : parallaxArea.containsMouse ? Qt.rgba(0, 0, 0, 0.8) : Qt.rgba(0, 0, 0, 0.55)
-
-            Label {
-              id: parallaxLabel
-              anchors.centerIn: parent
-              text: "Parallax"
-              font.pixelSize: 11
-              color: Wallpaper.parallax ? Theme.base : "white"
-            }
-            MouseArea {
-              id: parallaxArea
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: Wallpaper.setParallax(!Wallpaper.parallax)
-            }
+          Choice {
+            x: 124
+            y: 40
+            on: Skin.creamy
+            glyph: Icons.palette
+            name: "Island"
+            state_: Skin.creamy ? "Cream" : "Black"
+            onClicked: Skin.setIslandColor(Skin.creamy ? "black" : "cream")
           }
         }
 
-        Choice {
-          x: 124
-          on: ClockStyle.retro
-          glyph: Icons.timer
-          name: "Clock"
-          state_: ClockStyle.name
-          onClicked: ClockStyle.next()
-        }
-        Choice {
-          x: 124
-          y: 40
-          on: Skin.creamy
-          glyph: Icons.palette
-          name: "Island"
-          state_: Skin.creamy ? "Cream" : "Black"
-          onClicked: Skin.setIslandColor(Skin.creamy ? "black" : "cream")
-        }
-      }
+        // Applied straight from here, with the middle-out reveal.
+        Row {
+          spacing: 6
 
-      // Applied straight from here, with the middle-out reveal.
-      Row {
-        spacing: 6
+          Repeater {
+            model: root.upNext
 
-        Repeater {
-          model: root.upNext
+            delegate: Thumb {
+              required property string modelData
 
-          delegate: Thumb {
-            required property string modelData
-
-            width: (root.roomWidth - 24) / 5
-            height: 36
-            radius: 9
-            path: modelData
-            onClicked: {
-              root.close();
-              Wallpaper.apply(modelData);
-            }
-          }
-        }
-      }
-    }
-
-    Pane {
-      id: apps
-      index: 5
-      name: "Apps"
-      // Updates waiting, the dial full at fifty.
-      value: Updates.count / 50
-      glyph: Icons.dashboard
-
-      Grid {
-        columns: 3
-        columnSpacing: 0
-        rowSpacing: 2
-
-        Repeater {
-          model: tools.entries
-
-          delegate: Item {
-            id: app
-            required property var modelData
-            required property int index
-            readonly property int badge: modelData.badge ?? 0
-
-            // Dashboard, Screenshot and Clipboard are the long ones.
-            width: [66, 80, 62][index % 3]
-            height: 29
-
-            Label {
-              id: appName
-              anchors.verticalCenter: parent.verticalCenter
-              text: app.modelData.label
-              color: appArea.containsMouse || (app.modelData.lit ?? false) ? Theme.accent : Theme.fg
-              scale: appArea.pressed ? 0.94 : 1
-              transformOrigin: Item.Left
-            }
-            Label {
-              visible: app.badge > 0
-              anchors.left: appName.right
-              anchors.leftMargin: 2
-              y: 3
-              text: app.badge > 99 ? "99+" : app.badge
-              font.pixelSize: 10
-              color: Theme.accent
-            }
-            MouseArea {
-              id: appArea
-              anchors.fill: parent
-              hoverEnabled: true
-              acceptedButtons: Qt.LeftButton | Qt.RightButton
-              cursorShape: Qt.PointingHandCursor
-              onClicked: event => tools.run(app.modelData.id, event.button)
-            }
-          }
-        }
-      }
-    }
-
-    Pane {
-      id: power
-      index: 6
-      name: "Power"
-      value: root.hasBattery ? Moments.batteryPercent / 100 : 0
-      number: root.hasBattery ? Moments.batteryPercent : ""
-      glyph: root.hasBattery ? "" : Icons.power
-      tint: root.charge
-
-      Label {
-        width: root.roomWidth
-        horizontalAlignment: Text.AlignHCenter
-        font.weight: Font.Medium
-        color: session.armed || session.hovered ? Theme.crit : Theme.fgDim
-        text: {
-          const id = session.armed || session.hovered;
-          if (id)
-            return "Hold to " + SessionActions.actions.find(a => a.id === id).label.toLowerCase();
-          if (!root.hasBattery)
-            return Time.longDate;
-          if (Moments.charging) {
-            const full = root.hours(root.battery.timeToFull);
-            return full ? "Full in " + full : "Charging";
-          }
-          const left = root.hours(root.battery.timeToEmpty);
-          return left ? left + " left" : "On battery";
-        }
-      }
-
-      Grid {
-        id: session
-
-        // The button being held down, and the one the pointer is over, of those
-        // that have to be held.
-        property string armed: ""
-        property string hovered: ""
-
-        function trigger(action) {
-          session.armed = "";
-          root.close();
-          SessionActions.run(action);
-        }
-
-        columns: 3
-
-        Repeater {
-          model: SessionActions.actions
-
-          delegate: Item {
-            id: act
-
-            required property var modelData
-            readonly property bool confirm: modelData.confirm
-            // 0..1 while held; drains back when let go early.
-            property real held: 0
-
-            width: root.roomWidth / 3
-            height: 49
-
-            // The ring that closes as you hold.
-            Shape {
-              x: (parent.width - width) / 2
-              width: 32
-              height: 32
-              visible: act.held > 0.001
-              preferredRendererType: Shape.CurveRenderer
-
-              ShapePath {
-                strokeWidth: 2.4
-                strokeColor: Theme.crit
-                fillColor: "transparent"
-                capStyle: ShapePath.RoundCap
-
-                PathAngleArc {
-                  centerX: 16
-                  centerY: 16
-                  radiusX: 14
-                  radiusY: 14
-                  startAngle: -90
-                  sweepAngle: 360 * act.held
-                }
-              }
-            }
-
-            NumberAnimation {
-              id: holdFill
-              target: act
-              property: "held"
-              to: 1
-              onFinished: {
-                if (act.held >= 1) {
-                  act.held = 0;
-                  session.trigger(act.modelData);
-                }
-              }
-            }
-            NumberAnimation {
-              id: holdDrain
-              target: act
-              property: "held"
-              to: 0
-              duration: 260
-              easing.type: Easing.OutQuad
-            }
-
-            Glyph {
-              x: (parent.width - width) / 2
-              y: (32 - height) / 2
-              text: act.modelData.glyph
-              font.pixelSize: 19
-              color: actName.color
-              scale: actArea.pressed ? 0.88 : 1
-
-              Behavior on scale {
-                NumberAnimation {
-                  duration: 200
-                  easing.type: Easing.OutCubic
-                }
-              }
-            }
-            Label {
-              id: actName
-              y: 32
-              width: parent.width
-              horizontalAlignment: Text.AlignHCenter
-              text: act.modelData.label
-              font.pixelSize: 11
-              color: !actArea.containsMouse ? Theme.fg : act.confirm ? Theme.crit : Theme.accent
-            }
-
-            MouseArea {
-              id: actArea
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-
-              function letGo() {
-                if (session.armed !== act.modelData.id)
-                  return;
-                holdFill.stop();
-                session.armed = "";
-                holdDrain.restart();
-              }
-
-              onContainsMouseChanged: {
-                if (containsMouse && act.confirm)
-                  session.hovered = act.modelData.id;
-                else if (session.hovered === act.modelData.id)
-                  session.hovered = "";
-                // Sliding off while holding cancels it.
-                if (!containsMouse)
-                  letGo();
-              }
-              onPressed: {
-                if (!act.confirm)
-                  return;
-                session.armed = act.modelData.id;
-                holdDrain.stop();
-                holdFill.from = act.held;
-                holdFill.duration = SessionActions.holdMs * (1 - act.held);
-                holdFill.start();
-              }
-              onReleased: letGo()
-              onCanceled: letGo()
+              width: (root.roomWidth - 24) / 5
+              height: 36
+              radius: 9
+              path: modelData
               onClicked: {
-                if (!act.confirm)
-                  session.trigger(act.modelData);
+                root.close();
+                Wallpaper.apply(modelData);
               }
             }
           }
         }
+      }
+
+      Pane {
+        id: apps
+        index: 5
+        name: "Apps"
+        // Updates waiting, the dial full at fifty.
+        value: Updates.count / 50
+        glyph: Icons.dashboard
+
+        Grid {
+          columns: 3
+          columnSpacing: 0
+          rowSpacing: 2
+
+          Repeater {
+            model: tools.entries
+
+            delegate: Item {
+              id: app
+              required property var modelData
+              required property int index
+              readonly property int badge: modelData.badge ?? 0
+
+              // Dashboard, Screenshot and Clipboard are the long ones.
+              width: [65, 79, 64][index % 3]
+              height: 29
+
+              Label {
+                id: appName
+                anchors.verticalCenter: parent.verticalCenter
+                text: app.modelData.label
+                color: appArea.containsMouse || (app.modelData.lit ?? false) ? Theme.accent : Theme.fg
+                scale: appArea.pressed ? 0.94 : 1
+                transformOrigin: Item.Left
+              }
+              Label {
+                visible: app.badge > 0
+                anchors.left: appName.right
+                anchors.leftMargin: 2
+                y: 3
+                text: app.badge > 99 ? "99+" : app.badge
+                font.pixelSize: 10
+                color: Theme.accent
+              }
+              MouseArea {
+                id: appArea
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: event => tools.run(app.modelData.id, event.button)
+              }
+            }
+          }
+        }
+      }
+
+      Pane {
+        id: power
+        index: 6
+        name: "Power"
+        value: root.hasBattery ? Moments.batteryPercent / 100 : 0
+        number: root.hasBattery ? Moments.batteryPercent : ""
+        glyph: root.hasBattery ? "" : Icons.power
+        tint: root.charge
+
+        Label {
+          width: root.roomWidth
+          horizontalAlignment: Text.AlignHCenter
+          font.weight: Font.Medium
+          color: session.armed || session.hovered ? Theme.crit : Theme.fgDim
+          text: {
+            const id = session.armed || session.hovered;
+            if (id)
+              return "Hold to " + SessionActions.actions.find(a => a.id === id).label.toLowerCase();
+            if (!root.hasBattery)
+              return Time.longDate;
+            if (Moments.charging) {
+              const full = root.hours(root.battery.timeToFull);
+              return full ? "Full in " + full : "Charging";
+            }
+            const left = root.hours(root.battery.timeToEmpty);
+            return left ? left + " left" : "On battery";
+          }
+        }
+
+        Grid {
+          id: session
+
+          // The button being held down, and the one the pointer is over, of those
+          // that have to be held.
+          property string armed: ""
+          property string hovered: ""
+
+          function trigger(action) {
+            session.armed = "";
+            root.close();
+            SessionActions.run(action);
+          }
+
+          columns: 3
+
+          Repeater {
+            model: SessionActions.actions
+
+            delegate: Item {
+              id: act
+
+              required property var modelData
+              readonly property bool confirm: modelData.confirm
+              // 0..1 while held; drains back when let go early.
+              property real held: 0
+
+              width: root.roomWidth / 3
+              height: 49
+
+              // The ring that closes as you hold.
+              Shape {
+                x: (parent.width - width) / 2
+                width: 32
+                height: 32
+                visible: act.held > 0.001
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                  strokeWidth: 2.4
+                  strokeColor: Theme.crit
+                  fillColor: "transparent"
+                  capStyle: ShapePath.RoundCap
+
+                  PathAngleArc {
+                    centerX: 16
+                    centerY: 16
+                    radiusX: 14
+                    radiusY: 14
+                    startAngle: -90
+                    sweepAngle: 360 * act.held
+                  }
+                }
+              }
+
+              NumberAnimation {
+                id: holdFill
+                target: act
+                property: "held"
+                to: 1
+                onFinished: {
+                  if (act.held >= 1) {
+                    act.held = 0;
+                    session.trigger(act.modelData);
+                  }
+                }
+              }
+              NumberAnimation {
+                id: holdDrain
+                target: act
+                property: "held"
+                to: 0
+                duration: 260
+                easing.type: Easing.OutQuad
+              }
+
+              Glyph {
+                x: (parent.width - width) / 2
+                y: (32 - height) / 2
+                text: act.modelData.glyph
+                font.pixelSize: 19
+                color: actName.color
+                scale: actArea.pressed ? 0.88 : 1
+
+                Behavior on scale {
+                  NumberAnimation {
+                    duration: 200
+                    easing.type: Easing.OutCubic
+                  }
+                }
+              }
+              Label {
+                id: actName
+                y: 32
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: act.modelData.label
+                font.pixelSize: 11
+                color: !actArea.containsMouse ? Theme.fg : act.confirm ? Theme.crit : Theme.accent
+              }
+
+              MouseArea {
+                id: actArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+
+                function letGo() {
+                  if (session.armed !== act.modelData.id)
+                    return;
+                  holdFill.stop();
+                  session.armed = "";
+                  holdDrain.restart();
+                }
+
+                onContainsMouseChanged: {
+                  if (containsMouse && act.confirm)
+                    session.hovered = act.modelData.id;
+                  else if (session.hovered === act.modelData.id)
+                    session.hovered = "";
+                  // Sliding off while holding cancels it.
+                  if (!containsMouse)
+                    letGo();
+                }
+                onPressed: {
+                  if (!act.confirm)
+                    return;
+                  session.armed = act.modelData.id;
+                  holdDrain.stop();
+                  holdFill.from = act.held;
+                  holdFill.duration = SessionActions.holdMs * (1 - act.held);
+                  holdFill.start();
+                }
+                onReleased: letGo()
+                onCanceled: letGo()
+                onClicked: {
+                  if (!act.confirm)
+                    session.trigger(act.modelData);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Opening a pane moves its dial out from under the pointer. Until the
+    // pointer moves, clicking again still means the same dial: shut it.
+    MouseArea {
+      id: again
+
+      property bool armed: false
+      property point from
+
+      function arm(at) {
+        again.from = at;
+        again.armed = true;
+      }
+
+      anchors.fill: parent
+      enabled: armed
+      visible: armed
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onPositionChanged: mouse => {
+        const at = again.mapToItem(null, mouse.x, mouse.y);
+        if (Math.abs(at.x - from.x) + Math.abs(at.y - from.y) > 4)
+          again.armed = false;
+      }
+      onClicked: {
+        again.armed = false;
+        root.pane = -1;
       }
     }
   }
